@@ -1,0 +1,202 @@
+/**
+ * Core Data Models & Types for In the Shadow of the Emperor
+ * Boardgamers.space Game Engine
+ */
+
+export type PlayerColor = 'red' | 'blue' | 'yellow' | 'green';
+export type LifeStage = 15 | 25 | 35 | 45;
+export type AristocratSide = 'baron' | 'couple';
+
+export type ElectorateId =
+  | 'trier'
+  | 'koln'
+  | 'mainz'
+  | 'rhein'
+  | 'saxony'
+  | 'brandenburg'
+  | 'bohemia';
+
+export type ElectorateCategory = 'spiritual' | 'secular';
+
+export type CardColor = 'blue' | 'pink' | 'neutral';
+
+export type ActionCardId =
+  | 'rival'
+  | 'doctor'
+  | 'move'
+  | 'pope'
+  | 'church_influence'
+  | 'excommunication'
+  | 'indulgence'
+  | 'permit'
+  | 'ordinance'
+  | 'promotion'
+  | 'foreign_kings_daughter'
+  | 'knight'
+  | 'gray_eminence';
+
+export interface Aristocrat {
+  id: string;
+  player: number;
+  side: AristocratSide;
+  age: LifeStage;
+}
+
+export interface Knight {
+  id: string;
+  player: number;
+}
+
+export interface City {
+  id: string;
+  player: number | 'empire';
+}
+
+export interface ElectorateState {
+  id: ElectorateId;
+  name: string;
+  category: ElectorateCategory;
+  isClosed: boolean;
+  elector: Aristocrat | null;
+  privilegeUsed: boolean;
+  grayEminence?: Aristocrat | null;
+  /**
+   * Aristocrat spaces:
+   * 4 spaces in Spiritual (Dioceses)
+   * 5 spaces in Secular territories
+   */
+  aristocratSpaces: (Aristocrat | Knight | null)[];
+  /**
+   * City spaces vary by electorate (1 to 4)
+   */
+  citySpaces: (City | null)[];
+  /**
+   * Castle spaces vary (0 to 2) - knights here cannot be pushed out
+   */
+  castleSpaces: (Knight | null)[];
+}
+
+export interface PlayerState {
+  id: number;
+  name: string;
+  color: PlayerColor;
+  thalers: number; // 0 to thalerCap(player), normally 12
+  victoryPoints: number;
+  knightsInSupply: number; // starts at 2 (1 placed during setup, 3 total)
+  baronsInSupply: number;  // starts at 3 (4 placed during setup, 7 total)
+  citiesInSupply: number;  // starts at 3 (3 total)
+  actionCardsInPlay: ActionCardId[]; // Cards bought in previous round, used for Phase III descendants
+  actionCardsUsedThisRound: ActionCardId[]; // Cards bought in current round
+  hasPassedActionPhase: boolean;
+  vote: 'emperor' | 'rival' | null; // secret vote in Phase VI
+}
+
+export type GamePhase =
+  | 'setup'
+  | 'manual_setup'
+  | 'phase_1_income'
+  | 'phase_2_aging'
+  | 'phase_3_descendants'
+  | 'phase_4_actions'
+  | 'phase_5_new_electors'
+  | 'phase_6_elect_emperor'
+  | 'phase_7_emperor_action'
+  | 'phase_8_end_of_round'
+  | 'game_ended';
+
+export interface GameLogItem {
+  round: number;
+  phase: GamePhase;
+  player?: number;
+  message: string;
+  timestamp: number;
+  secretFor?: number[]; // player indices who should NOT see this if hidden
+  electorateId?: ElectorateId;
+  setupStep?: number;
+  /** 'header' marks a round/phase divider rather than a game event. */
+  kind?: 'header';
+}
+
+export interface PendingDecision {
+  type:
+    | 'marriage_offer'
+    | 'place_son'
+    | 'elector_choice'
+    | 'tie_break'
+    | 'place_vacated_elector'
+    | 'secret_vote'
+    | 'excommunication_choice'
+    | 'election_card_choice'
+    | 'emperor_noble_choice'
+    | 'dethroned_emperor_choice'
+    | 'emperor_succession_choice'
+    | 'emperor_city_choice'
+    | 'doctor_target'
+    | 'gray_eminence_choice'
+    | 'move_noble_target';
+  activePlayers: number[];
+  data?: Record<string, unknown>;
+}
+
+export interface GameData {
+  round: number; // 1 to 5
+  phase: GamePhase;
+  players: PlayerState[];
+  electorates: Record<ElectorateId, ElectorateState>;
+  emperorPlayer: number;
+  emperorNoble: Aristocrat | null;
+  rivalPlayer: number | null; // set if a player buys the Rival action card
+  excommunicatedElectorate: ElectorateId | null;
+  churchInfluenceElectorate: ElectorateId | null;
+  empireCitiesInSupply: number; // 3 empire cities total
+  cardSupply: Record<ActionCardId, number>; // remaining count of each card stack
+  activePlayerIndex: number;
+  pendingDecision: PendingDecision | null;
+  log: GameLogItem[];
+  /** Counter for deterministic piece ids. */
+  pieceCounter?: number;
+  options: Record<string, unknown>;
+  seed: string;
+  setupStep?: number;
+  setupTurn?: number;
+  setupOrder?: number[];
+}
+
+// ==========================================
+// Player Moves & Actions
+// ==========================================
+
+export type Move =
+  // Setup moves
+  | { type: 'setup_place_emperor_city'; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'setup_place_noble'; electorate: ElectorateId; spaceType: 'elector' | 'aristocrat' | 'castle'; spaceIndex: number }
+  
+  // Phase IV: Actions
+  | { type: 'buy_action_card'; cardId: ActionCardId; targetData?: Record<string, unknown> }
+  | { type: 'use_privilege'; electorate: ElectorateId; targetData?: Record<string, unknown> }
+  | { type: 'place_or_move_knight'; from?: { electorate: ElectorateId; spaceType: 'aristocrat' | 'castle'; spaceIndex: number }; to: { electorate: ElectorateId; spaceType: 'aristocrat' | 'castle'; spaceIndex: number } }
+  | { type: 'pass_action_phase' }
+
+  // Phase III: Descendants
+  | { type: 'propose_marriage'; targetPlayer: number; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'respond_marriage'; accept: boolean }
+  | { type: 'send_to_convent' }
+  | { type: 'place_son'; electorate: ElectorateId; spaceIndex: number }
+
+  // Phase V: Electors
+  | { type: 'select_elector'; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'tie_break_elector'; electorate: ElectorateId; chosenPlayer: number }
+  | { type: 'tie_break_select_noble'; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'place_vacated_elector'; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'place_gray_eminence'; electorate: ElectorateId }
+
+  // Phase VI: Emperor Election
+  | { type: 'cast_vote'; vote: 'emperor' | 'rival' }
+  | { type: 'select_election_card_target'; electorate: ElectorateId }
+  | { type: 'select_new_emperor_noble'; electorate: ElectorateId; spaceIndex?: number; grayEminence?: boolean }
+  | { type: 'place_dethroned_emperor'; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'select_emperor_successor'; electorate: ElectorateId; spaceIndex?: number; grayEminence?: boolean }
+
+  // Phase VII: Emperor Actions
+  | { type: 'emperor_place_city'; electorate: ElectorateId; spaceIndex: number }
+  | { type: 'emperor_move_city'; from: { electorate: ElectorateId; spaceIndex: number }; to: { electorate: ElectorateId; spaceIndex: number } };

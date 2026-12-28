@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Board Game Region & Coordinate Mapper</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header Bar -->
+    <header id="header">
+      <div class="header-left">
+        <div class="logo">
+          <span class="icon">🗺️</span>
+          <h1>Board Mapper <span class="tag">BGS Edition</span></h1>
+        </div>
+        <div id="board-info" class="badge">No board image loaded</div>
+      </div>
+
+      <div class="header-center">
+        <!-- Main Mode Selector -->
+        <div class="tool-group" role="group" aria-label="Editor Tools">
+          <button id="tool-select" class="tool-btn active" title="Select & Edit Regions / Vertices [V]">
+            <span class="btn-icon">↖</span>
+            <span class="btn-text">Select</span>
+            <kbd>V</kbd>
+          </button>
+          <button id="tool-box" class="tool-btn" title="Quick Box / Rectangle [B]">
+            <span class="btn-icon">▢</span>
+            <span class="btn-text">Draw Box</span>
+            <kbd>B</kbd>
+          </button>
+          <button id="tool-polygon" class="tool-btn" title="Draw Freeform Polygon [P]">
+            <span class="btn-icon">⬡</span>
+            <span class="btn-text">Draw Polygon</span>
+            <kbd>P</kbd>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Zoom controls -->
+        <div class="zoom-controls">
+          <button id="btn-zoom-out" class="icon-btn" title="Zoom Out [-]">−</button>
+          <span id="zoom-level">100%</span>
+          <button id="btn-zoom-in" class="icon-btn" title="Zoom In [+]">+</button>
+          <button id="btn-zoom-fit" class="icon-btn" title="Fit to Screen [F]">Fit</button>
+          <button id="btn-zoom-reset" class="icon-btn" title="Actual Size (1:1)">1:1</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- File actions -->
+        <label class="action-btn file-btn" title="Upload your board image (PNG, JPG, WebP, SVG)">
+          <span>📁 Load Image</span>
+          <input type="file" id="image-loader" accept="image/*" hidden>
+        </label>
+        <button id="btn-import-json" class="action-btn" title="Import previously exported regions JSON">📥 Import</button>
+        <input type="file" id="json-importer" accept=".json" hidden>
+        <button id="btn-export-json" class="action-btn primary" title="Export complete config for Game Engine & Viewer">💾 Export JSON</button>
+        <button id="btn-export-svg" class="action-btn" title="Export interactive SVG overlay file">🖼️ Export SVG</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="workspace">
+      <!-- Left Quick Status / Coordinates -->
+      <div id="status-bar">
+        <span id="cursor-coords">X: 0, Y: 0</span>
+        <span class="status-sep">|</span>
+        <span id="mode-instruction">Click on a region to select, or press 'P' to draw a new region.</span>
+      </div>
+
+      <!-- Canvas Viewport -->
+      <div id="viewport" tabindex="0">
+        <!-- Empty state placeholder when no image is loaded -->
+        <div id="empty-state">
+          <div class="empty-card">
+            <div class="empty-icon">🎲</div>
+            <h2>Load Your Board Image</h2>
+            <p>Drag and drop your board game artwork here, or choose an option below:</p>
+            <div class="empty-actions">
+              <label class="btn-large primary">
+                Select Image File
+                <input type="file" id="empty-image-loader" accept="image/*" hidden>
+              </label>
+              <button id="btn-demo-board" class="btn-large secondary">Load Sample Board Canvas</button>
+            </div>
+            <p class="empty-hint">Supported formats: PNG, JPG, WebP, SVG</p>
+          </div>
+        </div>
+
+        <!-- Interactive SVG Canvas -->
+        <svg id="board-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Marker for neighbor adjacency arrows/lines -->
+            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 2 L 10 5 L 0 8 z" fill="#f59e0b" />
+            </marker>
+          </defs>
+
+          <!-- Board background image -->
+          <image id="board-image" x="0" y="0" preserveAspectRatio="none" />
+
+          <!-- Adjacency connection lines -->
+          <g id="layer-connections"></g>
+
+          <!-- Finished region polygons -->
+          <g id="layer-regions"></g>
+
+          <!-- Active drawing polygon preview -->
+          <g id="layer-drawing"></g>
+
+          <!-- Piece placement slots -->
+          <g id="layer-slots"></g>
+
+          <!-- Vertex control points for editing -->
+          <g id="layer-vertices"></g>
+        </svg>
+      </div>
+
+      <!-- Right Inspector Sidebar -->
+      <aside id="sidebar">
+        <!-- Selected Region Inspector -->
+        <section class="sidebar-section" id="inspector-panel">
+          <div class="section-header">
+            <h3>Region Inspector</h3>
+            <span id="inspector-status" class="sub-tag">None selected</span>
+          </div>
+
+          <div id="inspector-body" class="empty-inspector">
+            <p class="muted">Select a region on the canvas or from the list below to inspect and edit its properties.</p>
+          </div>
+        </section>
+
+        <!-- Regions List Panel -->
+        <section class="sidebar-section" id="regions-list-panel">
+          <div class="section-header">
+            <h3>Mapped Regions (<span id="region-count">0</span>)</h3>
+            <div class="header-actions">
+              <input type="text" id="region-search" placeholder="Filter..." />
+            </div>
+          </div>
+
+          <div id="regions-list">
+            <!-- Dynamic list of region items -->
+          </div>
+        </section>
+
+        <!-- Keyboard Shortcuts Help -->
+        <section class="sidebar-section collapsed" id="help-panel">
+          <div class="section-header toggleable" id="help-toggle">
+            <h3>Help & Shortcuts</h3>
+            <span class="toggle-icon">▼</span>
+          </div>
+          <div id="help-body" class="panel-collapsible">
+            <ul class="shortcut-list">
+              <li><kbd>V</kbd> Select / Edit mode</li>
+              <li><kbd>B</kbd> Quick Box / Rectangle</li>
+              <li><kbd>P</kbd> Freeform Polygon</li>
+              <li><kbd>Space</kbd> + Drag to Pan</li>
+              <li><kbd>Mouse Wheel</kbd> Zoom in/out</li>
+              <li><kbd>Enter</kbd> Close current polygon</li>
+              <li><kbd>Esc</kbd> Cancel drawing / deselect</li>
+              <li><kbd>Del</kbd> Delete selected space</li>
+            </ul>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

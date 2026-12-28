@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-app/
+*.tgz
+
+# Logs and local secrets
+*.log
+.env*
+
+# Editor settings
+.idea/
+.vscode/
+
+# Publisher reference material, not used by the app
+*.pdf
+/pic153824b.jpg
