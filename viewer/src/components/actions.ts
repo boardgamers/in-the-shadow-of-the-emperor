@@ -1,3 +1,4 @@
+import { churchInfluenceVotes } from '../../../engine/src/phases/emperor-election.js';
 import { thalerCap } from '../../../engine/src/thalers.js';
 import {
   getPlayerHex,
@@ -914,12 +915,48 @@ export class ActionsComponent {
           </p>
           ${isMyTurn ? `
             <div class="excommunication-target-list">
-              ${targets.map(elect => `
-                <button type="button" class="btn btn-outline-primary btn-excommunication-target btn-election-card-target" data-electorate="${elect.id}">
-                  <span>${escapeHtml(getElectorateName(elect.id))}</span>
-                  <small>${escapeHtml(elect.elector ? data.players[elect.elector.player].name : t('decision.electionCard.noElector'))}</small>
+              ${targets.map(elect => {
+                const holder = elect.elector ? data.players[elect.elector.player] : null;
+                const holderHex = holder ? getPlayerHex(data, holder.id, ctx.bgs) : '';
+                const holderTint = holder ? getPlayerTint(data, holder.id, ctx.bgs) : '';
+                const holderSymbol = holder ? renderPlayerSymbolHtml(holder.id, holderHex, ctx.colorBlind, ctx.bgs) : '';
+                const roleTag = holder
+                  ? holder.id === data.emperorPlayer
+                    ? ' 👑'
+                    : holder.id === data.rivalPlayer
+                      ? ' ⚔️'
+                      : ''
+                  : '';
+                const voteDelta = holder
+                  ? isChurchInfluence
+                    ? churchInfluenceVotes(elect)
+                    : elect.id === 'bohemia'
+                      ? 2
+                      : 1
+                  : 0;
+                const voteText = voteDelta === 1
+                  ? t('board.votes.single')
+                  : t('board.votes.plural', { votes: voteDelta });
+                const impactBadge = holder && voteDelta > 0
+                  ? `<span class="election-target-impact ${isChurchInfluence ? 'is-gain' : 'is-loss'}">${isChurchInfluence ? '+' : '−'}${escapeHtml(voteText)}</span>`
+                  : '';
+                const styleAttr = holder
+                  ? ` style="border-inline-start: 4px solid ${holderHex}; background: ${holderTint};"`
+                  : '';
+                return `
+                <button type="button" class="btn btn-outline-primary btn-excommunication-target btn-election-card-target${holder ? '' : ' is-no-elector'}" data-electorate="${elect.id}"${styleAttr}>
+                  <div class="election-target-top">
+                    <span class="election-target-name">${escapeHtml(getElectorateShortName(elect.id))}</span>
+                    ${impactBadge}
+                  </div>
+                  <div class="election-target-holder">
+                    ${holder
+                      ? `<span class="election-target-dot" style="background: ${holderHex};"></span>${holderSymbol}<span>${escapeHtml(holder.name)}${roleTag}</span>`
+                      : `<small>${escapeHtml(t('decision.electionCard.noElector'))}</small>`}
+                  </div>
                 </button>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           ` : `<div class="waiting-box">${escapeHtml(t('decision.electionCard.waiting', { name: ownerName, card: cardName }))}</div>`}
         </div>
