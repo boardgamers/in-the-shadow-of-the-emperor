@@ -5,7 +5,7 @@ Concise guide for **In the Shadow of the Emperor** (`boardgamers/in-the-shadow-o
 ## BGS status & layout
 
 - **BGS game slug:** `in-the-shadow-of-the-emperor`, version **1**, currently **private** (`public: false`). Preserve live visibility and unrelated metadata on updates.
-- `engine/` — ESM TypeScript engine (`@boardgamers/in-the-shadow-of-the-emperor-engine`, entry `dist/index.js`, zero runtime deps). Exports required BGS hooks plus `moveAI`, `setPlayerMetaData`, `playerColors`, `round`, `cancelled`, `stripSecret`, `replay`, `canLaunchAnalysisMode`, `createAnalysis`, `createAnalysisScenario`.
+- `engine/` — ESM TypeScript engine (`@boardgamers/in-the-shadow-of-the-emperor-engine`, entry `dist/index.js`, zero runtime deps). Exports required BGS hooks plus `moveAI`, `setPlayerMetaData`, `playerColors`, `round`, `cancelled`, `stripSecret`, `replay`, `canUndoMove`, `canLaunchAnalysisMode`, `createAnalysis`, `createAnalysisScenario`.
 - `viewer/` — Vite IIFE viewer (`window.inTheShadowOfTheEmperor`, `dist/viewer.iife.js`, `dist/viewer.css`, `dist/board.webp`, `dist/locales/*.json`). English lives in `viewer/src/locales/en.ts`; the 19 other BGS locales live in `viewer/public/locales/<lang>.json`.
 - `docs/admin/` — Pictogram (`pictogram.svg`) and localized CMS rules (`rules.md`, `rules/<lang>.md`).
 

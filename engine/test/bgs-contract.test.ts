@@ -17,6 +17,7 @@ import {
   setPlayerMetaData,
   playerColors,
   replay,
+  canUndoMove,
   canLaunchAnalysisMode,
   createAnalysis,
   createAnalysisScenario,
@@ -489,5 +490,65 @@ describe('moveAI (deterministic full games)', () => {
 
     // Full replay matches final manual-setup AI game state
     expect(JSON.stringify(replay(runA))).toBe(JSON.stringify(runA));
+  });
+});
+
+describe('canUndoMove (BGS timed multiplayer handoff undo)', () => {
+  it('allows undoing open-information moves and cleanly rewinds via replay', () => {
+    const before = init(3, [], {}, 'undo-open-test');
+    const actor = currentPlayer(before) as number;
+    const beforeSnapshot = JSON.parse(JSON.stringify(before));
+    const after = move(JSON.parse(JSON.stringify(before)), { type: 'pass_action_phase' }, actor);
+
+    expect(canUndoMove(beforeSnapshot, after, actor)).toBe(true);
+    expect(canUndoMove(beforeSnapshot, after, (actor + 1) % 3)).toBe(false);
+    expect(canUndoMove(beforeSnapshot, beforeSnapshot, actor)).toBe(false);
+
+    const rewound = replay(after, { to: logLength(beforeSnapshot) });
+    expect(logLength(rewound)).toBe(logLength(beforeSnapshot));
+    expect(JSON.stringify(rewound)).toBe(JSON.stringify(beforeSnapshot));
+  });
+
+  it('disallows undoing Phase VI secret ballots so revealed votes cannot be undone', () => {
+    const game = init(4, [], {}, 'undo-secret-vote-test');
+    let guard = 0;
+    while (game.phase === 'phase_4_actions' && guard++ < 20) {
+      const p = currentPlayer(game) as number;
+      if (p !== game.emperorPlayer && game.rivalPlayer === null) {
+        move(game, { type: 'buy_action_card', cardId: 'rival' }, p);
+      } else {
+        move(game, { type: 'pass_action_phase' }, p);
+      }
+    }
+    while (game.phase === 'phase_5_new_electors' && guard++ < 40) {
+      const cur = currentPlayer(game);
+      const p = Array.isArray(cur) ? cur[0] : (cur as number);
+      moveAI(game, p);
+    }
+
+    expect(game.phase).toBe('phase_6_elect_emperor');
+    expect(game.pendingDecision?.type).toBe('secret_vote');
+
+    const voters = [...game.pendingDecision!.activePlayers];
+    expect(voters.length).toBeGreaterThan(0);
+
+    for (const voter of voters) {
+      const beforeVote = JSON.parse(JSON.stringify(game));
+      move(game, { type: 'cast_vote', vote: 'emperor' }, voter);
+      expect(canUndoMove(beforeVote, game, voter)).toBe(false);
+    }
+  });
+
+  it('disallows undoing game-ending moves or cancelled states', () => {
+    const game = init(3, [], {}, 'undo-ended-test');
+    const beforeDrop = JSON.parse(JSON.stringify(game));
+    const dropped = dropPlayer(JSON.parse(JSON.stringify(game)), 0);
+    expect(canUndoMove(beforeDrop, dropped, 0)).toBe(false);
+
+    const full = playWithAI(3, 'undo-full-game-test');
+    const prev = replay(full, { to: logLength(full) - 1 });
+    const lastEntry = full.history![full.history!.length - 1];
+    expect(ended(full)).toBe(true);
+    expect(canUndoMove(prev, full, lastEntry.player)).toBe(false);
   });
 });

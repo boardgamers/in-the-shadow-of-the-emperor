@@ -776,6 +776,44 @@ export function replay(data: GameData, options?: { to?: number }): GameData {
 }
 
 /**
+ * Whether BGS may offer timed multiplayer handoff undo for the transition `before -> after`
+ * performed by `player`.
+ *
+ * In the Shadow of the Emperor has no mid-game RNG or hidden draws; the only hidden
+ * information is Phase VI secret ballots (`secret_vote` / `cast_vote`). Any move during
+ * secret voting is disallowed so revealed ballots can never be peeked and undone; all
+ * open-information moves on active, replayable states are cleanly undoable via `replay`.
+ */
+export function canUndoMove(before: GameData, after: GameData, player: number): boolean {
+  if (!before || !after) return false;
+  if (cancelled(before) || cancelled(after) || ended(before) || ended(after)) return false;
+
+  // Disallow undoing secret ballots in Phase VI (can reveal opponents' hidden votes)
+  if (before.phase === 'phase_6_elect_emperor' && before.pendingDecision?.type === 'secret_vote') {
+    return false;
+  }
+
+  if (!Array.isArray(after.history) || (!after.initMeta && !after.scenarioBase)) {
+    return false;
+  }
+
+  const beforeLen = logLength(before);
+  const afterLen = logLength(after);
+  if (afterLen <= beforeLen) return false;
+
+  const added = after.history.slice(beforeLen);
+  if (added.length === 0) return false;
+
+  const last = added[added.length - 1];
+  if (last.kind !== 'move' || last.player !== player) return false;
+  if (added.some((entry) => entry.kind === 'move' && entry.move.type === 'cast_vote')) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * Whether BGS may launch Analysis Mode from this game state.
  * Enabled for active and normally completed games; disabled on cancelled games.
  */
