@@ -1712,17 +1712,83 @@
   gap: 6px;
 }
 
-/* Cards Market Grid */
+/* Cards Market: page scrolling on single-column layouts; an explicit browse
+   footer and a visible scrollbar on the compact desktop market. */
 .itsote-app .cards-market-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(134px, 100%), 1fr));
   gap: 8px;
-  max-height: 380px;
-  overflow-y: auto;
-  padding-inline-end: 4px;
+}
+
+.itsote-app .cards-market-grid:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 3px;
+}
+
+.itsote-app .cards-market-footer {
+  display: none;
+}
+
+@media (min-width: 1381px) {
+  .itsote-app .cards-market:not(.is-expanded) .cards-market-grid {
+    max-height: 440px;
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--text-muted) var(--bg-inset);
+    padding: 3px;
+    padding-inline-end: 8px;
+  }
+
+  .itsote-app .cards-market-grid::-webkit-scrollbar { width: 10px; }
+  .itsote-app .cards-market-grid::-webkit-scrollbar-track {
+    background: var(--bg-inset);
+    border-radius: 8px;
+  }
+  .itsote-app .cards-market-grid::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border: 2px solid var(--bg-inset);
+    border-radius: 8px;
+  }
+
+  .itsote-app .cards-market-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+.itsote-app .cards-market-hint {
+  color: var(--text-main);
+  font-size: 0.75rem;
+}
+
+.itsote-app .cards-market-hint > span {
+  color: var(--gold-heading);
+  font-size: 1.1rem;
+  margin-inline-end: 4px;
+}
+
+.itsote-app .cards-market.is-expanded .cards-market-hint {
+  display: none;
+}
+
+.itsote-app .card-item-art {
+  display: block;
+  width: 100%;
+  height: 72px;
+  flex-shrink: 0;
+  margin: 2px 0 8px;
+  border-radius: 5px;
+  background: #e8d8b8;
 }
 
 .itsote-app .action-card-item {
+  position: relative;
   background-color: var(--bg-surface-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
@@ -1747,6 +1813,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 18px;
+  padding-inline-end: 24px;
   margin-bottom: 4px;
 }
 
@@ -1782,10 +1850,59 @@
   gap: 4px;
 }
 
+/* Quantity tooltips use localized native titles, without adding layout space. */
+.itsote-app .card-supply-count,
+.itsote-app .card-action-count {
+  cursor: help;
+}
+
+/* Puerto Rico-style quantity badge: no separate stock row. Keep it inset
+   so the market's scroll viewport never clips it, including in RTL. */
 .itsote-app .card-supply-count {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-inset);
+  color: var(--text-strong);
   font-size: 0.68rem;
-  color: var(--text-subtle);
-  text-align: end;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.itsote-app .card-supply-count.is-empty {
+  border-style: dashed;
+}
+
+.itsote-app .btn-knight-action {
+  position: relative;
+}
+
+.itsote-app .card-action-count {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -3px;
+  border: 1px solid var(--border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-strong);
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .itsote-app .permit-btn-group,

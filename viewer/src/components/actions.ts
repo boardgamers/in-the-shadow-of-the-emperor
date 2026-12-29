@@ -16,6 +16,7 @@ import {
 import { t } from '../i18n.js';
 import type { ActionCardId, Aristocrat, ElectorateId, GameData, Move, PendingDecision } from '../types.js';
 import type { ConfirmationOptions } from './dialogs.js';
+import { renderCardArt } from './card-art.js';
 
 export interface ActionInteractionCallbacks {
   onSendMove: (move: Move) => void;
@@ -44,6 +45,7 @@ export class ActionsComponent {
   private container: HTMLElement;
   private callbacks: ActionInteractionCallbacks;
   private trierPrivilegeActive = false;
+  private marketExpanded = false;
 
   constructor(container: HTMLElement, callbacks: ActionInteractionCallbacks) {
     this.container = container;
@@ -55,6 +57,7 @@ export class ActionsComponent {
   }
 
   public render(data: GameData, ctx: ViewerRenderContext): void {
+    const marketScrollTop = this.container.querySelector('.cards-market-grid')?.scrollTop ?? 0;
     this.container.classList.toggle('tutorial-readonly', ctx.tutorialReadOnly === true);
     (this.container as HTMLElement & { inert: boolean }).inert = ctx.tutorialReadOnly === true;
     const decision = data.pendingDecision;
@@ -210,15 +213,17 @@ export class ActionsComponent {
         }
 
         <!-- Cards Market -->
-        <div class="cards-market-grid">
+        <div class="cards-market ${this.marketExpanded ? 'is-expanded' : ''}">
+        <div class="cards-market-grid" tabindex="0" role="region" aria-label="${escapeHtml(t('actions.marketTitle'))}">
           ${cardCatalog
             .map((cardId) => {
               const card = getCardUIData(cardId);
               const knightsOnBoard = cardId === 'knight' ? this.countKnightsOnBoard(data, activePlayer.id) : 0;
               const promotableKnights = cardId === 'promotion' ? this.countKnightsOnAristocratSpaces(data, activePlayer.id) : 0;
-              const remaining = cardId === 'knight'
+              const remaining = data.cardSupply[cardId] ?? 0;
+              const stockDescription = cardId === 'knight'
                 ? t('actions.knightStock', { supply: activePlayer.knightsInSupply, board: knightsOnBoard })
-                : String(data.cardSupply[cardId] ?? 0);
+                : t('actions.stockLabel', { remaining });
               const isAvailable = cardId === 'knight'
                 ? activePlayer.knightsInSupply > 0 || knightsOnBoard > 0
                 : (data.cardSupply[cardId] ?? 0) > 0;
@@ -231,14 +236,15 @@ export class ActionsComponent {
               const canAffordCouplePermit = isPermit && activePlayer.thalers >= 5;
 
               return `
-                <div class="action-card-item card-${card.color} ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'card-disabled' : ''}" title="${escapeHtml(card.tooltip)}">
+                <div class="action-card-item card-${card.color} ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'card-disabled' : ''}" title="${escapeHtml(card.tooltip)}" aria-description="${escapeHtml(stockDescription)}">
                   <div class="card-item-header">
                     <span class="card-color-tag tag-${card.color}">${escapeHtml(card.colorLabel)}</span>
+                    ${cardId !== 'knight' ? `<span class="card-supply-count ${remaining === 0 ? 'is-empty' : ''}" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${remaining}</span>` : ''}
                   </div>
+                  ${renderCardArt(cardId)}
                   <h4 class="card-item-title">${escapeHtml(card.name)}</h4>
                   <p class="card-item-desc">${escapeHtml(card.description)}</p>
                   <div class="card-item-footer">
-                    <span class="card-supply-count">${escapeHtml(t('actions.stockLabel', { remaining }))}</span>
                     ${
                       isPermit
                         ? `
@@ -253,12 +259,14 @@ export class ActionsComponent {
                     `
                         : cardId === 'knight'
                         ? `
-                      <div class="knight-btn-group">
-                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="add" ${!canAfford || activePlayer.knightsInSupply <= 0 ? 'disabled' : ''}>
-                          ${escapeHtml(t('common.add'))} <span class="btn-card-price">($1)</span>
+                      <div class="knight-btn-group" role="group" aria-label="${escapeHtml(stockDescription)}" title="${escapeHtml(stockDescription)}">
+                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="add" aria-description="${escapeHtml(stockDescription)}" ${!canAfford || activePlayer.knightsInSupply <= 0 ? 'disabled' : ''}>
+                          ${escapeHtml(t('common.add'))} <span class="card-action-count" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${activePlayer.knightsInSupply}</span>
+                          <span class="btn-card-price">($1)</span>
                         </button>
-                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="move" ${!canAfford || knightsOnBoard <= 0 ? 'disabled' : ''}>
-                          ${escapeHtml(t('common.move'))} <span class="btn-card-price">($1)</span>
+                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="move" aria-description="${escapeHtml(stockDescription)}" ${!canAfford || knightsOnBoard <= 0 ? 'disabled' : ''}>
+                          ${escapeHtml(t('common.move'))} <span class="card-action-count" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${knightsOnBoard}</span>
+                          <span class="btn-card-price">($1)</span>
                         </button>
                       </div>
                     `
@@ -274,9 +282,28 @@ export class ActionsComponent {
             })
             .join('')}
         </div>
+        <div class="cards-market-footer">
+          <span class="cards-market-hint"><span aria-hidden="true">↕</span> ${escapeHtml(t('actions.marketScrollHint', { count: cardCatalog.length }))}</span>
+          <button type="button" class="btn btn-sm btn-outline-primary cards-market-toggle" aria-expanded="${this.marketExpanded}">
+            ${escapeHtml(t(this.marketExpanded ? 'actions.marketCollapse' : 'actions.marketShowAll', { count: cardCatalog.length }))}
+          </button>
+        </div>
+        </div>
       </div>
     `;
 
+    const market = this.container.querySelector<HTMLElement>('.cards-market')!;
+    const grid = market.querySelector<HTMLElement>('.cards-market-grid')!;
+    grid.scrollTop = marketScrollTop;
+    const toggle = market.querySelector<HTMLButtonElement>('.cards-market-toggle')!;
+    toggle.addEventListener('click', () => {
+      this.marketExpanded = !this.marketExpanded;
+      market.classList.toggle('is-expanded', this.marketExpanded);
+      toggle.setAttribute('aria-expanded', String(this.marketExpanded));
+      toggle.textContent = t(this.marketExpanded ? 'actions.marketCollapse' : 'actions.marketShowAll', { count: cardCatalog.length });
+      // Collapsing a long market should not leave the keyboard focus off screen.
+      if (!this.marketExpanded) grid.focus({ preventScroll: false });
+    });
     this.attachEventListeners(data, activePlayer);
   }
 
