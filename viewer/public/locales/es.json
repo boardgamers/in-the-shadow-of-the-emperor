@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} CERRADO",
   "board.currentPhase": "▶ Fase actual",
   "board.clickToSelect": "👉 Haz clic para seleccionar esta casilla",
+  "board.clickToUsePrivilege": "⚡ Haz clic para usar este privilegio",
   "board.emperorAction.default": "Acción del Emperador",
   "board.emperorAction.round1": "2 puntos de victoria + colocar 1 Ciudad Imperial",
   "board.emperorAction.round2": "2 puntos de victoria + colocar 1 Ciudad Imperial",

@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} FERMÉ",
   "board.currentPhase": "▶ Phase actuelle",
   "board.clickToSelect": "👉 Cliquer pour sélectionner cet emplacement",
+  "board.clickToUsePrivilege": "⚡ Cliquez pour utiliser ce privilège",
   "board.emperorAction.default": "Action de l'Empereur",
   "board.emperorAction.round1": "2 points de victoire + placer 1 Ville impériale",
   "board.emperorAction.round2": "2 points de victoire + placer 1 Ville impériale",

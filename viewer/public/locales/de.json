@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} GESCHLOSSEN",
   "board.currentPhase": "▶ Aktuelle Phase",
   "board.clickToSelect": "👉 Klicken, um dieses Feld zu wählen",
+  "board.clickToUsePrivilege": "⚡ Klicken, um dieses Privileg zu nutzen",
   "board.emperorAction.default": "Kaiser-Aktion",
   "board.emperorAction.round1": "2 Siegpunkte + 1 Reichsstadt platzieren",
   "board.emperorAction.round2": "2 Siegpunkte + 1 Reichsstadt platzieren",

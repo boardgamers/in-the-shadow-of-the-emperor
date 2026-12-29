@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} DITUTUP",
   "board.currentPhase": "▶ Fasa semasa",
   "board.clickToSelect": "👉 Klik untuk pilih petak ini",
+  "board.clickToUsePrivilege": "⚡ Klik untuk menggunakan keistimewaan ini",
   "board.emperorAction.default": "Tindakan Maharaja",
   "board.emperorAction.round1": "2 mata kemenangan + letak 1 Kota Empayar",
   "board.emperorAction.round2": "2 mata kemenangan + letak 1 Kota Empayar",

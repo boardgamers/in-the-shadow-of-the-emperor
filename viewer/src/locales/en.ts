@@ -51,6 +51,7 @@ export const EN_MESSAGES = {
   'board.closedLabel': '{electorate} CLOSED',
   'board.currentPhase': '▶ Current phase',
   'board.clickToSelect': '👉 Click to select this space',
+  'board.clickToUsePrivilege': '⚡ Click to use this privilege',
   'board.emperorAction.default': 'Emperor Action',
   'board.emperorAction.round1': '2 victory points + place 1 Empire City',
   'board.emperorAction.round2': '2 victory points + place 1 Empire City',

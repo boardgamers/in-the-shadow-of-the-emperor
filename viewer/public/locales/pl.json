@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} ZAMKNIĘTY",
   "board.currentPhase": "▶ Bieżąca faza",
   "board.clickToSelect": "👉 Kliknij, aby wybrać to pole",
+  "board.clickToUsePrivilege": "⚡ Kliknij, aby użyć tego przywileju",
   "board.emperorAction.default": "Akcja Cesarza",
   "board.emperorAction.round1": "2 punkty zwycięstwa + wystaw 1 Miasto Cesarskie",
   "board.emperorAction.round2": "2 punkty zwycięstwa + wystaw 1 Miasto Cesarskie",

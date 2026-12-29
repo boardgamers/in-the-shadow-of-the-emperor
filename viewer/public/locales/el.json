@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} ΚΛΕΙΣΤΟ",
   "board.currentPhase": "▶ Τρέχουσα φάση",
   "board.clickToSelect": "👉 Κλικ για επιλογή αυτής της θέσης",
+  "board.clickToUsePrivilege": "⚡ Κάνε κλικ για να χρησιμοποιήσεις αυτό το προνόμιο",
   "board.emperorAction.default": "Ενέργεια Αυτοκράτορα",
   "board.emperorAction.round1": "2 πόντοι νίκης + τοποθέτηση 1 Αυτοκρατορικής Πόλης",
   "board.emperorAction.round2": "2 πόντοι νίκης + τοποθέτηση 1 Αυτοκρατορικής Πόλης",

@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} ZÁRVA",
   "board.currentPhase": "▶ Aktuális fázis",
   "board.clickToSelect": "👉 Kattints a mező kiválasztásához",
+  "board.clickToUsePrivilege": "⚡ Kattints a kiváltság használatához",
   "board.emperorAction.default": "Császári akció",
   "board.emperorAction.round1": "2 győzelmi pont + 1 birodalmi város lerakása",
   "board.emperorAction.round2": "2 győzelmi pont + 1 birodalmi város lerakása",

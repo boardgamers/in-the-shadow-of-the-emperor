@@ -350,6 +350,12 @@ export class ActionsComponent {
     });
   }
 
+  public triggerPrivilege(data: GameData, electorateId: ElectorateId): void {
+    const activePlayer = data.players[data.activePlayerIndex];
+    if (!activePlayer) return;
+    this.handlePrivilegeClick(data, electorateId, activePlayer);
+  }
+
   private handlePrivilegeClick(data: GameData, electorateId: ElectorateId, activePlayer: GameData['players'][number]): void {
     if (electorateId === 'brandenburg') {
       this.callbacks.onSendMove({

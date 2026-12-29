@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} بسته",
   "board.currentPhase": "▶ مرحله کنونی",
   "board.clickToSelect": "👉 برای انتخاب این خانه کلیک کنید",
+  "board.clickToUsePrivilege": "⚡ برای استفاده از این امتیاز کلیک کنید",
   "board.emperorAction.default": "کنش امپراتور",
   "board.emperorAction.round1": "۲ امتیاز پیروزی + قرار دادن ۱ شهر امپراتوری",
   "board.emperorAction.round2": "۲ امتیاز پیروزی + قرار دادن ۱ شهر امپراتوری",

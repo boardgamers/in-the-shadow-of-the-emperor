@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} LUKKET",
   "board.currentPhase": "▶ Aktuel fase",
   "board.clickToSelect": "👉 Klik for at vælge dette felt",
+  "board.clickToUsePrivilege": "⚡ Klik for at bruge dette privilegium",
   "board.emperorAction.default": "Kejserhandling",
   "board.emperorAction.round1": "2 sejrspoint + placer 1 Rigsby",
   "board.emperorAction.round2": "2 sejrspoint + placer 1 Rigsby",

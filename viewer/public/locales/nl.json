@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} GESLOTEN",
   "board.currentPhase": "▶ Huidige fase",
   "board.clickToSelect": "👉 Klik om dit veld te kiezen",
+  "board.clickToUsePrivilege": "⚡ Klik om dit privilege te gebruiken",
   "board.emperorAction.default": "Keizeractie",
   "board.emperorAction.round1": "2 overwinningspunten + 1 Rijksstad plaatsen",
   "board.emperorAction.round2": "2 overwinningspunten + 1 Rijksstad plaatsen",

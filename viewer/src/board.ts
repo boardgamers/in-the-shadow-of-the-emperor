@@ -90,6 +90,8 @@ export class BoardRenderer {
   private zoomControls!: BoardZoomControls;
   private selectableSpaces: Map<string, SpaceSelectionTarget> = new Map();
   private onSpaceClick?: SpaceClickHandler;
+  private privilegeTriggers: Set<ElectorateId> = new Set();
+  private onPrivilegeClick?: (electorateId: ElectorateId) => void;
   private currentState?: GameData;
   private renderOptions: BoardRenderOptions = {};
   private phaseTooltipTimer?: number;
@@ -447,6 +449,28 @@ export class BoardRenderer {
     this.updateHighlights();
   }
 
+  public setPrivilegeTriggers(
+    electorates: ElectorateId[],
+    onClick: (electorateId: ElectorateId) => void
+  ): void {
+    this.privilegeTriggers = new Set(electorates);
+    this.onPrivilegeClick = onClick;
+    this.updateHighlights();
+  }
+
+  public clearPrivilegeTriggers(): void {
+    this.privilegeTriggers.clear();
+    this.onPrivilegeClick = undefined;
+    this.updateHighlights();
+  }
+
+  private getDirectPrivilegeForRegion(regionId: string): ElectorateId | null {
+    if (this.selectableSpaces.size > 0 || !this.onPrivilegeClick) return null;
+    if (!regionId.endsWith('-privilege') && !regionId.endsWith('-elector')) return null;
+    const eId = regionId.split('-')[0] as ElectorateId;
+    return this.privilegeTriggers.has(eId) ? eId : null;
+  }
+
   public render(data: GameData, options: BoardRenderOptions = {}): void {
     this.currentState = data;
     this.renderOptions = options;
@@ -489,13 +513,17 @@ export class BoardRenderer {
 
     for (const region of REGIONS) {
       const isSelectable = this.selectableSpaces.has(region.id);
+      const isPrivilegeTrigger = !isSelectable && this.getDirectPrivilegeForRegion(region.id) !== null;
       const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       const pointsStr = region.points.map(([x, y]) => `${x},${y}`).join(' ');
       polygon.setAttribute('points', pointsStr);
       polygon.setAttribute('data-region-id', region.id);
-      polygon.setAttribute('class', `space-polygon ${isSelectable ? 'is-selectable' : ''}`);
+      polygon.setAttribute(
+        'class',
+        `space-polygon ${isSelectable ? 'is-selectable' : isPrivilegeTrigger ? 'is-privilege-trigger' : ''}`.trim()
+      );
 
-      if (isSelectable) {
+      if (isSelectable || isPrivilegeTrigger) {
         polygon.style.cursor = 'pointer';
       } else {
         polygon.setAttribute('fill', 'transparent');
@@ -519,6 +547,13 @@ export class BoardRenderer {
           this.hideTooltip();
           const target = this.selectableSpaces.get(region.id)!;
           this.onSpaceClick(target);
+          return;
+        }
+        const directPrivilege = this.getDirectPrivilegeForRegion(region.id);
+        if (directPrivilege && this.onPrivilegeClick) {
+          this.pinnedRegionId = null;
+          this.hideTooltip();
+          this.onPrivilegeClick(directPrivilege);
           return;
         }
         // Tap-to-inspect on non-selectable spaces (mobile & desktop friendly)
@@ -694,13 +729,23 @@ export class BoardRenderer {
       if (!regId) return;
 
       const isSelectable = this.selectableSpaces.has(regId);
+      const isPrivilegeTrigger = !isSelectable && this.getDirectPrivilegeForRegion(regId) !== null;
       if (isSelectable) {
         poly.classList.add('is-selectable');
+        poly.classList.remove('is-privilege-trigger');
         poly.removeAttribute('fill');
         poly.removeAttribute('stroke');
         poly.style.cursor = 'pointer';
-      } else {
+      } else if (isPrivilegeTrigger) {
         poly.classList.remove('is-selectable');
+        poly.classList.add('is-privilege-trigger');
+        poly.removeAttribute('fill');
+        poly.removeAttribute('stroke');
+        poly.removeAttribute('stroke-width');
+        poly.removeAttribute('stroke-dasharray');
+        poly.style.cursor = 'pointer';
+      } else {
+        poly.classList.remove('is-selectable', 'is-privilege-trigger');
         poly.setAttribute('fill', 'transparent');
         poly.setAttribute('stroke', 'transparent');
         poly.removeAttribute('stroke-width');
@@ -1056,9 +1101,12 @@ export class BoardRenderer {
 
   private getSpaceDescription(region: RegionData): string {
     const isSelectable = this.selectableSpaces.has(region.id);
+    const isPrivilegeTrigger = !isSelectable && this.getDirectPrivilegeForRegion(region.id) !== null;
     const selectPrompt = isSelectable
       ? `<div class="tooltip-prompt">${escapeHtml(t('board.clickToSelect'))}</div>`
-      : '';
+      : isPrivilegeTrigger
+        ? `<div class="tooltip-prompt">${escapeHtml(t('board.clickToUsePrivilege'))}</div>`
+        : '';
     const regionTitle = escapeHtml(this.getLocalizedRegionName(region));
 
     if (region.type === 'emperor action') {

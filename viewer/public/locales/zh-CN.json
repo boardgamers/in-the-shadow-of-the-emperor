@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} 已关闭",
   "board.currentPhase": "▶ 当前阶段",
   "board.clickToSelect": "👉 点击选择此格",
+  "board.clickToUsePrivilege": "⚡ 点击使用此特权",
   "board.emperorAction.default": "皇帝行动",
   "board.emperorAction.round1": "2 胜利点 + 放置 1 座帝国城市",
   "board.emperorAction.round2": "2 胜利点 + 放置 1 座帝国城市",

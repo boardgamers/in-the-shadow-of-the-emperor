@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} 폐쇄됨",
   "board.currentPhase": "▶ 현재 단계",
   "board.clickToSelect": "👉 클릭하여 이 칸 선택",
+  "board.clickToUsePrivilege": "⚡ 클릭하여 이 특권 사용",
   "board.emperorAction.default": "황제 행동",
   "board.emperorAction.round1": "승점 2점 + 제국 도시 1개 배치",
   "board.emperorAction.round2": "승점 2점 + 제국 도시 1개 배치",

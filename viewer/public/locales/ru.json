@@ -42,6 +42,7 @@
   "board.closedLabel": "{electorate} ЗАКРЫТО",
   "board.currentPhase": "▶ Текущая фаза",
   "board.clickToSelect": "👉 Нажмите, чтобы выбрать эту ячейку",
+  "board.clickToUsePrivilege": "⚡ Нажмите, чтобы использовать эту привилегию",
   "board.emperorAction.default": "Действие Императора",
   "board.emperorAction.round1": "2 победных очка + выставить 1 Имперский город",
   "board.emperorAction.round2": "2 победных очка + выставить 1 Имперский город",

@@ -550,6 +550,24 @@ export function mountGameUI({
       dialogsComp.hideTargetBanner();
     }
 
+    const usablePrivileges: ElectorateId[] = [];
+    if (canSelectAction && activePlayer) {
+      const privCandidates: ElectorateId[] = ['trier', 'koln', 'rhein', 'brandenburg'];
+      for (const eId of privCandidates) {
+        const eState = currentState.electorates[eId];
+        const hasResource = eId !== 'rhein' || activePlayer.baronsInSupply > 0;
+        if (
+          eState &&
+          !eState.isClosed &&
+          eState.elector?.player === activePlayer.id &&
+          !eState.privilegeUsed &&
+          hasResource
+        ) {
+          usablePrivileges.push(eId);
+        }
+      }
+    }
+
     headerComp.render(currentState, ctx);
     playersComp.render(currentState, ctx);
     actionsComp.render(currentState, ctx);
@@ -558,6 +576,14 @@ export function mountGameUI({
       colorBlind: ctx.colorBlind,
       bgs: ctx.bgs
     });
+    if (usablePrivileges.length > 0) {
+      boardRenderer.setPrivilegeTriggers(usablePrivileges, (eId) => {
+        if (!currentState || isInteractionLocked()) return;
+        actionsComp.triggerPrivilege(currentState, eId);
+      });
+    } else {
+      boardRenderer.clearPrivilegeTriggers();
+    }
     dialogsComp.renderDecision(currentState, currentSeat);
     checkAutomaticPendingDecisions(currentState);
   }
