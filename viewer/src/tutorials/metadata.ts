@@ -63,7 +63,7 @@ export const TUTORIAL_CHAPTERS: TutorialChapterMeta[] = [
   },
   {
     id: 'imperial-election',
-    version: 1,
+    version: 2,
     title: 'The Imperial Election',
     description: 'Prepare election cards, challenge the Emperor as Rival, win the secret ballot, and claim the Emperor’s reward.',
     section: 'intrigue'

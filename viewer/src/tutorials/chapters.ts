@@ -1024,6 +1024,12 @@ function createImperialElectionChapter(): TutorialOptions<GameData, Move> {
         target: 'header'
       },
       {
+        id: 'how-voting-works',
+        title: t('tutorial.ch5.s1b.title'),
+        text: t('tutorial.ch5.s1b.text'),
+        target: 'board'
+      },
+      {
         id: 'buy-excommunication',
         title: t('tutorial.ch5.s2.title'),
         text: t('tutorial.ch5.s2.text'),

@@ -133,6 +133,7 @@ describe('Interactive tutorial chapters', () => {
     'imperial-election': {
       actions: [
         'continue',
+        'continue',
         { type: 'buy_action_card', cardId: 'excommunication' },
         { type: 'buy_action_card', cardId: 'pope' },
         { type: 'buy_action_card', cardId: 'rival' },

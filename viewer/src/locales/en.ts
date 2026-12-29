@@ -563,7 +563,9 @@ export const EN_MESSAGES = {
 
   // Tutorial Chapter 5: The Imperial Election
   'tutorial.ch5.s1.title': 'Challenging the Emperor',
-  'tutorial.ch5.s1.text': 'To trigger an Imperial Election in Phase VI, a non-Emperor takes the free Rival card—but taking Rival ends your Phase IV immediately! Always buy election cards first. Right now Emperor Otto holds 4 votes (Bohemia counts for 2 votes, plus Saxony and Köln), while you have Trier (1) and Clara holds Mainz (1).',
+  'tutorial.ch5.s1.text': 'To trigger an Imperial Election in Phase VI, a non-Emperor takes the free Rival card—but taking Rival ends your Phase IV immediately! Always buy election cards first.',
+  'tutorial.ch5.s1b.title': 'How Imperial Votes Work',
+  'tutorial.ch5.s1b.text': 'Only two candidates run: the Emperor and the Rival, who automatically vote for themselves. Every other player with votes casts a secret ballot for either candidate (+1 VP for backing the winner). Right now Emperor Otto holds 4 votes (Bohemia = 2, Saxony = 1, Köln = 1), you have Trier (1), and Clara holds Mainz (1).',
   'tutorial.ch5.s2.title': 'Buy Excommunication',
   'tutorial.ch5.s2.text': 'Excommunication ($1) lets you silence any Secular Elector before ballots are cast. Buy Excommunication now so you can cancel Bohemia’s 2 votes in Phase VI.',
   'tutorial.ch5.s2.hint': 'Click Buy ($1) on the Excommunication card in the Action Cards Market.',
