@@ -8,11 +8,40 @@ interface SetupCandidate {
   spaceIndex: number;
 }
 import { SUPPORTED_LOCALES } from './i18n.js';
+import { isTutorialChapterId, TUTORIAL_CHAPTERS } from './tutorials/metadata.js';
 import { viewer } from './viewer.js';
 
 const appRoot = document.querySelector<HTMLElement>('#app');
 if (!appRoot) throw new Error('#app element not found');
 
+const urlParams = new URLSearchParams(window.location.search);
+const requestedTutorial = urlParams.get('tutorial');
+if (requestedTutorial && isTutorialChapterId(requestedTutorial)) {
+  const locale = urlParams.get('locale') ?? 'en';
+  const chapterIndex = TUTORIAL_CHAPTERS.findIndex((c) => c.id === requestedTutorial);
+  const nextMeta = TUTORIAL_CHAPTERS[chapterIndex + 1];
+  const tutorialMount = document.createElement('div');
+  tutorialMount.id = 'tutorial-mount';
+  appRoot.append(tutorialMount);
+  void viewer.launchTutorial('#tutorial-mount', {
+    chapter: requestedTutorial,
+    locale,
+    nextChapter: nextMeta
+      ? {
+          title: nextMeta.title,
+          open: () => {
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('tutorial', nextMeta.id);
+            window.location.assign(nextUrl.toString());
+          }
+        }
+      : undefined
+  });
+} else {
+  initLocalApp(appRoot);
+}
+
+function initLocalApp(appRoot: HTMLElement): void {
 // Local dev top testing toolbar
 const toolbar = document.createElement('div');
 toolbar.className = 'itsote-local-toolbar';
@@ -110,6 +139,16 @@ setupScreen.innerHTML = `
       <span><input id="launch-player-powers" type="checkbox" role="switch"> Enable Variable Player Powers</span>
     </label>
     <button class="launch-setup-start" id="launch-start" type="button">Start Game</button>
+    <hr style="margin: 22px 0 14px; border: 0; border-top: 1px solid #334155;" />
+    <label class="launch-setup-field" for="launch-tutorial-select">
+      <span>Interactive Tutorials</span>
+      <select id="launch-tutorial-select">
+        ${TUTORIAL_CHAPTERS.map((c, idx) => `<option value="${c.id}">${idx + 1}. ${c.title}</option>`).join('')}
+      </select>
+    </label>
+    <button class="launch-setup-start" id="launch-tutorial-btn" type="button" style="background:#334155;color:#f8fafc;">
+      Launch Tutorial
+    </button>
   </div>
 `;
 
@@ -381,6 +420,17 @@ launchButton.addEventListener('click', () => {
   sync();
 });
 
+const tutorialSelect = setupScreen.querySelector<HTMLSelectElement>('#launch-tutorial-select');
+const tutorialBtn = setupScreen.querySelector<HTMLButtonElement>('#launch-tutorial-btn');
+tutorialBtn?.addEventListener('click', () => {
+  const chapter = tutorialSelect?.value;
+  if (!chapter) return;
+  const nextUrl = new URL(window.location.href);
+  nextUrl.searchParams.set('tutorial', chapter);
+  window.location.assign(nextUrl.toString());
+});
+
 // Prepare a hidden game state for the viewer bridge; the player sees setup first.
 refreshBotCountOptions();
 refreshSeatOptions();
+}

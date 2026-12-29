@@ -680,6 +680,7 @@
     display: contents;
   }
 
+  .itsote-app .app-main-layout .tutorial-slot { order: -1; }
   .itsote-app .app-main-layout .board-mount { order: 1; }
   .itsote-app .app-main-layout .target-banner { order: 2; }
   .itsote-app .app-main-layout .section-actions { order: 3; }
@@ -2116,4 +2117,193 @@
     min-height: 40px;
     padding: 4px 6px;
   }
+
+  .itsote-app .bgs-tutorial-guide button {
+    min-height: 40px;
+  }
+}
+
+/* ==========================================
+ * Interactive Tutorial Guide
+ * ========================================== */
+.itsote-app .tutorial-slot:empty {
+  display: none;
+}
+
+.itsote-app .bgs-tutorial-guide {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 0 18px rgba(234, 179, 8, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: start;
+}
+
+.itsote-app[data-theme="light"] .bgs-tutorial-guide {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(161, 98, 7, 0.18);
+}
+
+.itsote-app .bgs-tutorial-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.itsote-app .bgs-tutorial-heading strong {
+  color: var(--gold-heading);
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.itsote-app .bgs-tutorial-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.itsote-app .bgs-tutorial-text {
+  color: var(--text-main);
+  font-size: 0.92rem;
+  line-height: 1.52;
+  margin: 0;
+}
+
+.itsote-app .bgs-tutorial-hint {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--bg-inset);
+  border-inline-start: 3px solid var(--gold-primary);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.itsote-app .bgs-tutorial-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(185, 28, 28, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.itsote-app[data-theme="light"] .bgs-tutorial-error {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
+
+.itsote-app .bgs-tutorial-feedback {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(21, 128, 61, 0.18);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.itsote-app[data-theme="light"] .bgs-tutorial-feedback {
+  background: #f0fdf4;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.itsote-app .bgs-tutorial-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.itsote-app .bgs-tutorial-playback,
+.itsote-app .bgs-tutorial-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.itsote-app .bgs-tutorial-guide button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+  color: var(--text-strong);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.itsote-app .bgs-tutorial-guide button:hover:not(:disabled) {
+  border-color: var(--border-gold);
+  background: var(--bg-input);
+}
+
+.itsote-app .bgs-tutorial-guide button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.itsote-app .bgs-tutorial-guide .bgs-tutorial-collapse {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.itsote-app .bgs-tutorial-guide .bgs-tutorial-continue,
+.itsote-app .bgs-tutorial-guide .bgs-tutorial-next-chapter {
+  background: var(--gold-primary);
+  border-color: var(--gold-primary);
+  color: #111827;
+  font-weight: 700;
+  padding: 6px 12px;
+}
+
+.itsote-app .bgs-tutorial-guide .bgs-tutorial-continue:hover:not(:disabled),
+.itsote-app .bgs-tutorial-guide .bgs-tutorial-next-chapter:hover:not(:disabled) {
+  background: var(--gold-glow);
+  border-color: var(--gold-glow);
+  color: #111827;
+}
+
+.itsote-app[dir="rtl"] .bgs-tutorial-transport svg,
+.itsote-app[dir="rtl"] .bgs-tutorial-next-chapter svg {
+  transform: scaleX(-1);
+}
+
+.itsote-app .bgs-tutorial-saving {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.itsote-app .bgs-tutorial-highlight {
+  outline: 2.5px solid var(--gold-primary);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.itsote-app .section-actions.tutorial-readonly {
+  opacity: 0.72;
 }

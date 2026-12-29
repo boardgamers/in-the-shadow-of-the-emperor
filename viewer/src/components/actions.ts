@@ -55,6 +55,8 @@ export class ActionsComponent {
   }
 
   public render(data: GameData, ctx: ViewerRenderContext): void {
+    this.container.classList.toggle('tutorial-readonly', ctx.tutorialReadOnly === true);
+    (this.container as HTMLElement & { inert: boolean }).inert = ctx.tutorialReadOnly === true;
     const decision = data.pendingDecision;
 
     if (ctx.replayActive) {

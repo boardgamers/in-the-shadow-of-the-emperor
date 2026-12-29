@@ -21,6 +21,7 @@ export interface ViewerRenderContext {
   replayActive: boolean;
   replayIndex: number;
   replayEnd: number;
+  tutorialReadOnly?: boolean;
 }
 
 export function getPlayerHex(data: GameData | undefined, seat: number, bgs?: PlayerAppearance): string {

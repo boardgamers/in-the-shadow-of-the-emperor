@@ -157,6 +157,27 @@ export function setLocale(
   return target;
 }
 
+/**
+ * Resolves and loads a locale catalog asynchronously before activating it.
+ * Falls back to English if the locale JSON cannot be fetched.
+ */
+export async function loadLocale(rawLocale: string | null | undefined): Promise<SupportedLocale> {
+  const target = resolveLocale(rawLocale);
+  const seq = ++requestSequence;
+
+  if (catalogCache.has(target)) {
+    currentLocale = target;
+    return target;
+  }
+
+  const catalog = await fetchLocaleCatalog(target);
+  if (seq !== requestSequence) {
+    return currentLocale;
+  }
+  currentLocale = catalog ? target : 'en';
+  return currentLocale;
+}
+
 const ENGINE_PHASE_HEADERS: [string, MessageKey][] = [
   ['Phase I: Income', 'phase.phase_1_income.title'],
   ['Phase II: Aging', 'phase.phase_2_aging.title'],
