@@ -1,5 +1,6 @@
 import type { PlayerAppearance } from '@boardgamers/protocol';
 import { tallyPowerPoints, type PowerTally } from '../../engine/src/phases/electors.js';
+import { churchInfluenceVotes, votesBreakdown } from '../../engine/src/phases/emperor-election.js';
 import type { SpaceSelectionTarget } from '../../engine/src/targets.js';
 import {
   getContrastTextColor,
@@ -13,6 +14,7 @@ import coupleTowersUrl from './assets/couple-towers.png';
 import type { BoardContextAction } from './board-context-actions.js';
 import { attachBoardZoom, type BoardZoomControls } from './board-zoom.js';
 import {
+  getCardUIData,
   getColorName,
   getElectorateShortName,
   getPhaseSummary,
@@ -258,14 +260,22 @@ export class BoardRenderer {
   }
 
   /**
-   * Renders a parchment plaque of heraldic Power Points (PP) counters on each open electorate with pieces,
-   * showing each present player's total PP and opening a detailed breakdown tooltip on hover/tap.
+   * Builds a heraldic parchment tally plaque with pointed shield badges (shared by
+   * Electorate Power Points and Imperial Throne Election Votes).
    */
-  private createPowerTallyLayer(data: GameData): SVGGElement {
+  private createHeraldicPlaque(
+    data: GameData,
+    entries: { player: number; value: number }[],
+    options: {
+      x: number;
+      y: number;
+      centered?: boolean;
+      pinKey: string;
+      tooltipHtml: string;
+      dataAttr: [string, string];
+    }
+  ): SVGGElement {
     const ns = 'http://www.w3.org/2000/svg';
-    const group = document.createElementNS(ns, 'g');
-    group.setAttribute('class', 'power-tally-layer');
-
     const colorBlind = this.renderOptions.colorBlind === true;
     const badgeW = colorBlind ? 32 : 22;
     const badgeH = 15;
@@ -273,6 +283,117 @@ export class BoardRenderer {
     const padX = 5;
     const pillH = 21;
 
+    const pillW = padX * 2 + entries.length * badgeW + Math.max(0, entries.length - 1) * gap;
+    const pillX = options.centered ? options.x - pillW / 2 : options.x;
+    const pillY = options.y;
+
+    const pillGroup = document.createElementNS(ns, 'g');
+    pillGroup.setAttribute('class', 'power-tally-pill');
+    pillGroup.setAttribute(options.dataAttr[0], options.dataAttr[1]);
+    pillGroup.style.cursor = 'help';
+
+    const bg = document.createElementNS(ns, 'rect');
+    bg.setAttribute('x', String(pillX));
+    bg.setAttribute('y', String(pillY));
+    bg.setAttribute('width', String(pillW));
+    bg.setAttribute('height', String(pillH));
+    // Warm board-art colours stay the same in both UI themes, like the map itself.
+    bg.setAttribute('rx', '2');
+    bg.setAttribute('fill', '#f0dfb8');
+    bg.setAttribute('stroke', '#795735');
+    bg.setAttribute('stroke-width', '0.8');
+    pillGroup.appendChild(bg);
+
+    const inset = document.createElementNS(ns, 'rect');
+    inset.setAttribute('x', String(pillX + 1.5));
+    inset.setAttribute('y', String(pillY + 1.5));
+    inset.setAttribute('width', String(pillW - 3));
+    inset.setAttribute('height', String(pillH - 3));
+    inset.setAttribute('rx', '1');
+    inset.setAttribute('fill', 'none');
+    inset.setAttribute('stroke', '#fff3d4');
+    inset.setAttribute('stroke-width', '0.7');
+    inset.setAttribute('pointer-events', 'none');
+    pillGroup.appendChild(inset);
+
+    const topScore = entries[0]?.value ?? 0;
+    const isClearLeader = entries.filter((entry) => entry.value === topScore).length === 1;
+
+    entries.forEach((entry, idx) => {
+      const bx = pillX + padX + idx * (badgeW + gap);
+      const by = pillY + (pillH - badgeH) / 2;
+      const hex = getPlayerHex(data, entry.player, this.renderOptions.bgs);
+      const fg = getContrastTextColor(hex);
+      const isLeader = isClearLeader && idx === 0;
+
+      const chip = document.createElementNS(ns, 'path');
+      chip.setAttribute(
+        'd',
+        `M ${bx} ${by} H ${bx + badgeW} V ${by + badgeH - 4} L ${bx + badgeW / 2} ${by + badgeH} L ${bx} ${by + badgeH - 4} Z`
+      );
+      chip.setAttribute('fill', hex);
+      chip.setAttribute('stroke', isLeader ? '#c59a43' : '#65492e');
+      chip.setAttribute('stroke-width', isLeader ? '1.8' : '0.7');
+      chip.setAttribute('stroke-linejoin', 'round');
+      pillGroup.appendChild(chip);
+
+      if (colorBlind) {
+        const icon = document.createElementNS(ns, 'path');
+        icon.setAttribute('d', getPlayerSymbolPath(entry.player, this.renderOptions.bgs));
+        icon.setAttribute('fill', fg);
+        icon.setAttribute('transform', `translate(${bx + 3.5}, ${by + 2.5}) scale(${10 / 24})`);
+        icon.setAttribute('pointer-events', 'none');
+        pillGroup.appendChild(icon);
+      }
+
+      const num = document.createElementNS(ns, 'text');
+      num.setAttribute('x', String(colorBlind ? bx + badgeW - 9 : bx + badgeW / 2));
+      num.setAttribute('y', String(by + badgeH / 2 - 0.5));
+      num.setAttribute('text-anchor', 'middle');
+      num.setAttribute('dominant-baseline', 'middle');
+      num.setAttribute('fill', fg);
+      num.setAttribute('font-size', '11');
+      num.setAttribute('font-weight', '700');
+      num.setAttribute('font-family', 'Georgia, "Times New Roman", serif');
+      num.setAttribute('pointer-events', 'none');
+      num.textContent = String(entry.value);
+      pillGroup.appendChild(num);
+    });
+
+    pillGroup.addEventListener('mouseenter', (e) => {
+      if (!this.pinnedRegionId && !this.contextMenuRegionId) this.showTooltipHtml(options.tooltipHtml, e);
+    });
+    pillGroup.addEventListener('mousemove', (e) => {
+      if (!this.pinnedRegionId && !this.contextMenuRegionId) this.moveTooltip(e);
+    });
+    pillGroup.addEventListener('mouseleave', () => {
+      if (!this.pinnedRegionId && !this.contextMenuRegionId) this.hideTooltip();
+    });
+    pillGroup.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.closeContextMenu();
+      if (this.pinnedRegionId === options.pinKey) {
+        this.pinnedRegionId = null;
+        this.hideTooltip();
+      } else {
+        this.pinnedRegionId = options.pinKey;
+        this.showTooltipHtml(options.tooltipHtml, e);
+      }
+    });
+
+    return pillGroup;
+  }
+
+  /**
+   * Renders parchment plaques of heraldic Power Points (PP) counters on each open electorate
+   * with pieces, plus the Imperial Election Votes plaque at the base of the Imperial Throne.
+   */
+  private createPowerTallyLayer(data: GameData): SVGGElement {
+    const ns = 'http://www.w3.org/2000/svg';
+    const group = document.createElementNS(ns, 'g');
+    group.setAttribute('class', 'power-tally-layer');
+
+    // 1. Electorate Power Points (PP)
     for (const [electorateId, electorate] of Object.entries(data.electorates) as [
       ElectorateId,
       GameData['electorates'][ElectorateId]
@@ -291,109 +412,141 @@ export class BoardRenderer {
         ...[privReg, elecReg].filter(Boolean).flatMap((r) => r!.points.map(([, y]) => y))
       );
 
-      const pillW = padX * 2 + tallies.length * badgeW + Math.max(0, tallies.length - 1) * gap;
-      const pillX = outlineMinX + 8;
-      const pillY = bannerBottomY - 2;
+      group.appendChild(
+        this.createHeraldicPlaque(
+          data,
+          tallies.map((entry) => ({ player: entry.player, value: entry.points })),
+          {
+            x: outlineMinX + 8,
+            y: bannerBottomY - 2,
+            pinKey: `power:${electorateId}`,
+            tooltipHtml: this.getPowerTallyTooltipHtml(data, electorateId, tallies),
+            dataAttr: ['data-power-electorate', electorateId]
+          }
+        )
+      );
+    }
 
-      const pillGroup = document.createElementNS(ns, 'g');
-      pillGroup.setAttribute('class', 'power-tally-pill');
-      pillGroup.setAttribute('data-power-electorate', electorateId);
-      pillGroup.style.cursor = 'help';
-
-      const bg = document.createElementNS(ns, 'rect');
-      bg.setAttribute('x', String(pillX));
-      bg.setAttribute('y', String(pillY));
-      bg.setAttribute('width', String(pillW));
-      bg.setAttribute('height', String(pillH));
-      // Warm board-art colours stay the same in both UI themes, like the map itself.
-      bg.setAttribute('rx', '2');
-      bg.setAttribute('fill', '#f0dfb8');
-      bg.setAttribute('stroke', '#795735');
-      bg.setAttribute('stroke-width', '0.8');
-      pillGroup.appendChild(bg);
-
-      const inset = document.createElementNS(ns, 'rect');
-      inset.setAttribute('x', String(pillX + 1.5));
-      inset.setAttribute('y', String(pillY + 1.5));
-      inset.setAttribute('width', String(pillW - 3));
-      inset.setAttribute('height', String(pillH - 3));
-      inset.setAttribute('rx', '1');
-      inset.setAttribute('fill', 'none');
-      inset.setAttribute('stroke', '#fff3d4');
-      inset.setAttribute('stroke-width', '0.7');
-      inset.setAttribute('pointer-events', 'none');
-      pillGroup.appendChild(inset);
-
-      const topScore = tallies[0].points;
-      const isClearLeader = tallies.filter((entry) => entry.points === topScore).length === 1;
-
-      tallies.forEach((entry, idx) => {
-        const bx = pillX + padX + idx * (badgeW + gap);
-        const by = pillY + (pillH - badgeH) / 2;
-        const hex = getPlayerHex(data, entry.player, this.renderOptions.bgs);
-        const fg = getContrastTextColor(hex);
-        const isLeader = isClearLeader && idx === 0;
-
-        const chip = document.createElementNS(ns, 'path');
-        chip.setAttribute('d', `M ${bx} ${by} H ${bx + badgeW} V ${by + badgeH - 4} L ${bx + badgeW / 2} ${by + badgeH} L ${bx} ${by + badgeH - 4} Z`);
-        chip.setAttribute('fill', hex);
-        chip.setAttribute('stroke', isLeader ? '#c59a43' : '#65492e');
-        chip.setAttribute('stroke-width', isLeader ? '1.8' : '0.7');
-        chip.setAttribute('stroke-linejoin', 'round');
-        pillGroup.appendChild(chip);
-
-        if (colorBlind) {
-          const icon = document.createElementNS(ns, 'path');
-          icon.setAttribute('d', getPlayerSymbolPath(entry.player, this.renderOptions.bgs));
-          icon.setAttribute('fill', fg);
-          icon.setAttribute(
-            'transform',
-            `translate(${bx + 3.5}, ${by + 2.5}) scale(${10 / 24})`
-          );
-          icon.setAttribute('pointer-events', 'none');
-          pillGroup.appendChild(icon);
-        }
-
-        const num = document.createElementNS(ns, 'text');
-        num.setAttribute('x', String(colorBlind ? bx + badgeW - 9 : bx + badgeW / 2));
-        num.setAttribute('y', String(by + badgeH / 2 - 0.5));
-        num.setAttribute('text-anchor', 'middle');
-        num.setAttribute('dominant-baseline', 'middle');
-        num.setAttribute('fill', fg);
-        num.setAttribute('font-size', '11');
-        num.setAttribute('font-weight', '700');
-        num.setAttribute('font-family', 'Georgia, "Times New Roman", serif');
-        num.setAttribute('pointer-events', 'none');
-        num.textContent = String(entry.points);
-        pillGroup.appendChild(num);
+    // 2. Imperial Throne Election Votes plaque
+    const voteRows = data.players
+      .filter((p) => !p.dropped)
+      .map((p) => ({ player: p.id, breakdown: votesBreakdown(data, p.id) }))
+      .filter((row) => row.breakdown.total > 0)
+      .sort((a, b) => {
+        if (b.breakdown.total !== a.breakdown.total) return b.breakdown.total - a.breakdown.total;
+        if (a.player === data.emperorPlayer) return -1;
+        if (b.player === data.emperorPlayer) return 1;
+        if (a.player === data.rivalPlayer) return -1;
+        if (b.player === data.rivalPlayer) return 1;
+        return a.player - b.player;
       });
 
-      const tooltipHtml = this.getPowerTallyTooltipHtml(data, electorateId, tallies);
-      pillGroup.addEventListener('mouseenter', (e) => {
-        if (!this.pinnedRegionId) this.showTooltipHtml(tooltipHtml, e);
-      });
-      pillGroup.addEventListener('mousemove', (e) => {
-        if (!this.pinnedRegionId) this.moveTooltip(e);
-      });
-      pillGroup.addEventListener('mouseleave', () => {
-        if (!this.pinnedRegionId) this.hideTooltip();
-      });
-      pillGroup.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const key = `power:${electorateId}`;
-        if (this.pinnedRegionId === key) {
-          this.pinnedRegionId = null;
-          this.hideTooltip();
-        } else {
-          this.pinnedRegionId = key;
-          this.showTooltipHtml(tooltipHtml, e);
-        }
-      });
-
-      group.appendChild(pillGroup);
+    const throneReg = getThroneRegion();
+    if (voteRows.length > 0 && throneReg) {
+      group.appendChild(
+        this.createHeraldicPlaque(
+          data,
+          voteRows.map((row) => ({ player: row.player, value: row.breakdown.total })),
+          {
+            x: throneReg.centroid.x,
+            y: 178,
+            centered: true,
+            pinKey: 'votes:emperor',
+            tooltipHtml: this.getEmperorVotesTooltipHtml(data, voteRows),
+            dataAttr: ['data-votes-tally', 'emperor']
+          }
+        )
+      );
     }
 
     return group;
+  }
+
+  private getEmperorVotesTooltipHtml(
+    data: GameData,
+    voteRows: { player: number; breakdown: ReturnType<typeof votesBreakdown> }[]
+  ): string {
+    const colorBlind = this.renderOptions.colorBlind === true;
+    const rows = voteRows
+      .map(({ player: seat, breakdown }) => {
+        const player = data.players[seat];
+        const hex = getPlayerHex(data, seat, this.renderOptions.bgs);
+        const symbol = renderPlayerSymbolHtml(seat, hex, colorBlind, this.renderOptions.bgs);
+        const items: { label: string; pts: number; crossed?: boolean }[] = [];
+
+        for (const [eId, electorate] of Object.entries(data.electorates) as [
+          ElectorateId,
+          GameData['electorates'][ElectorateId]
+        ][]) {
+          if (electorate.isClosed || electorate.elector?.player !== seat) continue;
+          const isExcomm = data.excommunicatedElectorate === eId;
+          const baseVotes = eId === 'bohemia' ? 2 : 1;
+          items.push({
+            label: getElectorateShortName(eId),
+            pts: isExcomm ? 0 : baseVotes,
+            crossed: isExcomm
+          });
+          if (data.churchInfluenceElectorate === eId) {
+            const extra = churchInfluenceVotes(electorate);
+            if (extra > 0) {
+              items.push({
+                label: getCardUIData('church_influence').name,
+                pts: extra
+              });
+            }
+          }
+        }
+
+        if (breakdown.pope > 0) {
+          items.push({ label: getCardUIData('pope').name, pts: breakdown.pope });
+        }
+
+        const itemsHtml = items
+          .map(
+            (item) => `
+              <li class="tooltip-power-item${item.crossed ? ' tooltip-privilege-used' : ''}">
+                <span>${escapeHtml(item.label)}</span>
+                <span class="tooltip-power-item-pts">${item.crossed ? '0' : `+${item.pts}`}</span>
+              </li>
+            `
+          )
+          .join('');
+
+        const playerName = player?.name ?? t('common.playerFallback', { num: seat + 1 });
+        const roleTag =
+          seat === data.emperorPlayer
+            ? ' 👑'
+            : seat === data.rivalPlayer
+              ? ' ⚔️'
+              : '';
+        const totalLabel =
+          breakdown.total === 1
+            ? t('board.votes.single')
+            : t('board.votes.plural', { votes: breakdown.total });
+
+        return `
+          <li class="tooltip-power-row">
+            <div class="tooltip-power-header">
+              <span class="tooltip-power-dot" style="background: ${hex};"></span>
+              ${symbol}
+              <span class="tooltip-power-name">${escapeHtml(playerName)}${roleTag}</span>
+              <strong class="tooltip-power-total">${escapeHtml(totalLabel)}</strong>
+            </div>
+            <ul class="tooltip-power-details">${itemsHtml}</ul>
+          </li>
+        `;
+      })
+      .join('');
+
+    const emperorName =
+      data.players[data.emperorPlayer]?.name ??
+      t('common.playerFallback', { num: data.emperorPlayer + 1 });
+
+    return `
+      <div class="tooltip-title">🗳️ ${escapeHtml(t('board.votes.title'))}</div>
+      <ul class="tooltip-power-list">${rows}</ul>
+      <div class="tooltip-prompt">${escapeHtml(t('board.votes.tieNote', { name: emperorName }))}</div>
+    `;
   }
 
   private getPowerTallyTooltipHtml(

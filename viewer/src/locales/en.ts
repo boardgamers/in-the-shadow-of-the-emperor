@@ -93,6 +93,10 @@ export const EN_MESSAGES = {
   'board.power.cities': 'City',
   'board.power.empireCities': 'Imperial City',
   'board.power.tieNote': 'Tie — Emperor {name} breaks ties',
+  'board.votes.title': 'Imperial Election — Votes',
+  'board.votes.single': '1 vote',
+  'board.votes.plural': '{votes} votes',
+  'board.votes.tieNote': 'Rival needs strictly more votes (ties favor Emperor {name})',
 
   // Electorate Names
   'electorate.trier.full': 'Trier (Spiritual)',
