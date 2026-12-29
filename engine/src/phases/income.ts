@@ -10,6 +10,7 @@ export function executeIncomePhase(data: GameData): GameData {
   const logEntries: { player: number; message: string }[] = [];
 
   for (const player of data.players) {
+    if (player.dropped) continue;
     let income = 6; // Basic income
     let cityCount = 0;
     let foreignCitiesInElectorates = 0;

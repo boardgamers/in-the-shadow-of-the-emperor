@@ -1,19 +1,28 @@
-import boardImgUrl from '../pic153824.webp';
+import type { PlayerAppearance } from '@boardgamers/protocol';
+import type { SpaceSelectionTarget } from '../../engine/src/targets.js';
+import {
+  getContrastTextColor,
+  getPlayerHex,
+  getPlayerSymbolPath
+} from './appearance.js';
+import { resolveViewerAssetUrl } from './asset-url.js';
 import baronTowerUrl from './assets/baron-tower.png';
 import coupleTowersUrl from './assets/couple-towers.png';
-import { attachBoardZoom } from './board-zoom.js';
-import { ELECTORATE_SHORT_NAMES, PHASE_SUMMARIES, PHASE_TITLES, PLAYER_HEX, PRIVILEGE_DESCRIPTIONS } from './constants.js';
+import { attachBoardZoom, type BoardZoomControls } from './board-zoom.js';
+import {
+  getColorName,
+  getElectorateShortName,
+  getPhaseSummary,
+  getPhaseTitle,
+  getPrivilegeDescription
+} from './constants.js';
 import electorateOutlinesJson from './electorate-outlines.json';
+import { t } from './i18n.js';
+import type { MessageKey } from './locales/en.js';
 import { BOARD_HEIGHT, BOARD_WIDTH, getSpaceRegion, getThroneRegion, REGIONS } from './regions.js';
 import type { Aristocrat, City, ElectorateId, GameData, Knight, RegionData } from './types.js';
 
-export interface SpaceSelectionTarget {
-  id: string; // Region ID e.g. 'trier-aristocrat-1'
-  electorateId?: ElectorateId;
-  spaceType?: 'elector' | 'privilege' | 'aristocrat' | 'city' | 'castle' | 'throne';
-  spaceIndex?: number;
-  label?: string;
-}
+export type { SpaceSelectionTarget };
 
 export type SpaceClickHandler = (target: SpaceSelectionTarget) => void;
 
@@ -31,16 +40,17 @@ export type BoardTarget = {
 
 export type BoardTargetCallback = (target: BoardTarget) => void;
 
+export interface BoardRenderOptions {
+  colorBlind?: boolean;
+  bgs?: PlayerAppearance;
+}
+
 /** Outline of each electorate (banner + painted map), in board pixels. */
 const ELECTORATE_OUTLINES = electorateOutlinesJson as unknown as Partial<Record<ElectorateId, [number, number][]>>;
 
 /** Horizontal shift (board units) applied to city tiles relative to their region centroid. */
 const CITY_OFFSET_X = 10;
 
-/**
- * Rows of the "Playing a turn" scroll, measured in pixels of the 1248×864 board image.
- * Scaled to the regions file's board size at render time (PHASE_SCALE).
- */
 /** Hover time before a phase summary appears, and the window for chaining to the next row. */
 const PHASE_TOOLTIP_DELAY_MS = 1000;
 const PHASE_TOOLTIP_CHAIN_MS = 300;
@@ -59,21 +69,50 @@ const PHASE_ROWS: { phase: GameData['phase']; top: number; bottom: number }[] = 
   { phase: 'phase_8_end_of_round', top: 416, bottom: 501 }
 ];
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]!);
+}
+
 export class BoardRenderer {
   private container: HTMLElement;
+  private boardWrapper!: HTMLElement;
+  private imgEl!: HTMLImageElement;
   private svgEl!: SVGSVGElement;
   private tooltipEl!: HTMLElement;
+  private zoomControls!: BoardZoomControls;
   private selectableSpaces: Map<string, SpaceSelectionTarget> = new Map();
   private onSpaceClick?: SpaceClickHandler;
   private currentState?: GameData;
+  private renderOptions: BoardRenderOptions = {};
   private phaseTooltipTimer?: number;
   private phaseTooltipCleanup?: () => void;
   private phaseTooltipOpen = false;
   private phaseTooltipClosedAt = -Infinity;
+  private pinnedRegionId: string | null = null;
+  private docClickHandler: (event: MouseEvent) => void;
 
   constructor(container: HTMLElement) {
     this.container = container;
+    this.docClickHandler = (event: MouseEvent) => {
+      if (!this.pinnedRegionId) return;
+      if (!this.boardWrapper.contains(event.target as Node)) {
+        this.pinnedRegionId = null;
+        this.hideTooltip();
+      }
+    };
     this.createDom();
+    document.addEventListener('click', this.docClickHandler);
+  }
+
+  public destroy(): void {
+    this.cancelPhaseTooltip();
+    document.removeEventListener('click', this.docClickHandler);
   }
 
   private createDom(): void {
@@ -82,15 +121,17 @@ export class BoardRenderer {
 
     const boardWrapper = document.createElement('div');
     boardWrapper.className = 'board-wrapper';
+    this.boardWrapper = boardWrapper;
 
-    // Board background image
+    // Board background image (loaded alongside viewer bundle via resolveViewerAssetUrl)
     const img = document.createElement('img');
-    img.src = boardImgUrl;
-    img.alt = 'In the Shadow of the Emperor Game Board';
+    img.src = resolveViewerAssetUrl('board.webp');
+    img.alt = t('game.boardAlt');
     img.className = 'board-image';
     img.width = BOARD_WIDTH;
     img.height = BOARD_HEIGHT;
     img.draggable = false;
+    this.imgEl = img;
 
     // SVG Overlay
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -98,7 +139,7 @@ export class BoardRenderer {
     svg.setAttribute('class', 'board-svg-overlay');
     this.svgEl = svg;
 
-    // Hover Tooltip
+    // Hover / Tap Tooltip
     this.tooltipEl = document.createElement('div');
     this.tooltipEl.className = 'board-tooltip';
     this.tooltipEl.style.display = 'none';
@@ -109,7 +150,8 @@ export class BoardRenderer {
     canvas.append(img, svg);
 
     boardWrapper.append(canvas, this.tooltipEl);
-    this.container.append(boardWrapper, attachBoardZoom(boardWrapper, canvas));
+    this.zoomControls = attachBoardZoom(boardWrapper, canvas);
+    this.container.append(boardWrapper, this.zoomControls.toolbar);
   }
 
   /**
@@ -135,6 +177,7 @@ export class BoardRenderer {
       rect.setAttribute('pointer-events', 'all');
       const html = this.getPhaseDescription(row.phase, i === activeIndex);
       rect.addEventListener('mouseenter', (e) => {
+        if (this.pinnedRegionId) return;
         this.cancelPhaseTooltip();
         // Gliding straight from one row's open tooltip to the next shows it at once.
         if (performance.now() - this.phaseTooltipClosedAt < PHASE_TOOLTIP_CHAIN_MS) {
@@ -155,12 +198,24 @@ export class BoardRenderer {
         this.phaseTooltipCleanup = () => rect.removeEventListener('mousemove', track);
       });
       rect.addEventListener('mousemove', (e) => {
-        if (this.phaseTooltipOpen) this.moveTooltip(e);
+        if (this.phaseTooltipOpen && !this.pinnedRegionId) this.moveTooltip(e);
       });
       rect.addEventListener('mouseleave', () => {
         if (this.phaseTooltipOpen) this.phaseTooltipClosedAt = performance.now();
         this.cancelPhaseTooltip();
-        this.hideTooltip();
+        if (!this.pinnedRegionId) this.hideTooltip();
+      });
+      rect.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const key = `phase:${row.phase}`;
+        if (this.pinnedRegionId === key) {
+          this.pinnedRegionId = null;
+          this.hideTooltip();
+        } else {
+          this.cancelPhaseTooltip();
+          this.pinnedRegionId = key;
+          this.showTooltipHtml(html, e);
+        }
       });
       group.appendChild(rect);
     });
@@ -193,10 +248,17 @@ export class BoardRenderer {
     this.updateHighlights();
   }
 
-  public render(data: GameData): void {
+  public render(data: GameData, options: BoardRenderOptions = {}): void {
     this.currentState = data;
+    this.renderOptions = options;
+    this.imgEl.alt = t('game.boardAlt');
+    this.zoomControls.refreshLabels();
+
     // The phase rows are about to be replaced, so they will not get their mouseleave.
-    if (this.phaseTooltipOpen) this.hideTooltip();
+    if (this.phaseTooltipOpen || this.pinnedRegionId) {
+      this.pinnedRegionId = null;
+      this.hideTooltip();
+    }
     this.cancelPhaseTooltip();
     this.svgEl.innerHTML = '';
 
@@ -235,22 +297,39 @@ export class BoardRenderer {
       polygon.setAttribute('class', `space-polygon ${isSelectable ? 'is-selectable' : ''}`);
 
       if (isSelectable) {
-        // Look (marching dashes, glow, pulse) comes from .space-polygon.is-selectable in styles.css.
         polygon.style.cursor = 'pointer';
       } else {
         polygon.setAttribute('fill', 'transparent');
         polygon.setAttribute('stroke', 'transparent');
       }
 
-      // Mouse events
-      polygon.addEventListener('mouseenter', (e) => this.showTooltip(region, e));
-      polygon.addEventListener('mousemove', (e) => this.moveTooltip(e));
-      polygon.addEventListener('mouseleave', () => this.hideTooltip());
+      // Mouse events (skipped while a tap-pinned tooltip is open)
+      polygon.addEventListener('mouseenter', (e) => {
+        if (!this.pinnedRegionId) this.showTooltip(region, e);
+      });
+      polygon.addEventListener('mousemove', (e) => {
+        if (!this.pinnedRegionId) this.moveTooltip(e);
+      });
+      polygon.addEventListener('mouseleave', () => {
+        if (!this.pinnedRegionId) this.hideTooltip();
+      });
 
-      polygon.addEventListener('click', () => {
+      polygon.addEventListener('click', (e) => {
         if (this.selectableSpaces.has(region.id) && this.onSpaceClick) {
+          this.pinnedRegionId = null;
+          this.hideTooltip();
           const target = this.selectableSpaces.get(region.id)!;
           this.onSpaceClick(target);
+          return;
+        }
+        // Tap-to-inspect on non-selectable spaces (mobile & desktop friendly)
+        e.stopPropagation();
+        if (this.pinnedRegionId === region.id) {
+          this.pinnedRegionId = null;
+          this.hideTooltip();
+        } else {
+          this.pinnedRegionId = region.id;
+          this.showTooltip(region, e);
         }
       });
 
@@ -282,13 +361,11 @@ export class BoardRenderer {
         }
       }
 
-      // Privilege region remains hoverable through its underlying board polygon.
+      // Privilege region (Gray Eminence)
       const privReg = getSpaceRegion(electorateId, 'privilege');
-      if (privReg) {
-        if (electorate.grayEminence) {
-          const grayEl = this.createAristocratPiece(electorate.grayEminence, privReg.centroid.x - 18, privReg.centroid.y, false, privReg.id);
-          piecesGroup.appendChild(grayEl);
-        }
+      if (privReg && electorate.grayEminence) {
+        const grayEl = this.createAristocratPiece(electorate.grayEminence, privReg.centroid.x - 18, privReg.centroid.y, false, privReg.id);
+        piecesGroup.appendChild(grayEl);
       }
 
       // Aristocrat spaces
@@ -312,7 +389,6 @@ export class BoardRenderer {
         const reg = getSpaceRegion(electorateId, 'city', idx);
         if (!reg) return;
 
-        // Shift left so the wider city tile sits correctly on the board art
         const cityEl = this.createCityPiece(city, reg.centroid.x - CITY_OFFSET_X, reg.centroid.y, reg.id);
         piecesGroup.appendChild(cityEl);
       });
@@ -330,9 +406,7 @@ export class BoardRenderer {
 
     this.svgEl.appendChild(piecesGroup);
 
-    // Cover each closed electorate (banner + painted map area) with a single grey overlay and label it.
-    // The outlines are traced from the board image by scripts/trace-electorate-outlines.py.
-    // The overlay captures the mouse so the spaces underneath show no individual tooltips.
+    // Closed electorates overlay
     const closedGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     closedGroup.setAttribute('class', 'closed-electorates-layer');
     for (const [electorateId, electorate] of Object.entries(data.electorates) as [ElectorateId, GameData['electorates'][ElectorateId]][]) {
@@ -340,14 +414,31 @@ export class BoardRenderer {
       const electorateRegions = REGIONS.filter(region => region.id.startsWith(`${electorateId}-`));
       const outline = ELECTORATE_OUTLINES[electorateId];
       if (outline && electorateRegions.length > 0) {
+        const closedHtml = `<div class="tooltip-desc">${escapeHtml(t('board.closedTooltip'))}</div>`;
         const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
         polygon.setAttribute('points', outline.map(([x, y]) => `${x},${y}`).join(' '));
         polygon.setAttribute('fill', 'rgba(55, 55, 60, 0.62)');
         polygon.setAttribute('stroke', 'none');
-        polygon.addEventListener('mouseenter', (e) => this.showTooltipHtml(
-          `<div class="tooltip-desc">This electorate is closed for this game</div>`, e));
-        polygon.addEventListener('mousemove', (e) => this.moveTooltip(e));
-        polygon.addEventListener('mouseleave', () => this.hideTooltip());
+        polygon.addEventListener('mouseenter', (e) => {
+          if (!this.pinnedRegionId) this.showTooltipHtml(closedHtml, e);
+        });
+        polygon.addEventListener('mousemove', (e) => {
+          if (!this.pinnedRegionId) this.moveTooltip(e);
+        });
+        polygon.addEventListener('mouseleave', () => {
+          if (!this.pinnedRegionId) this.hideTooltip();
+        });
+        polygon.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const key = `closed:${electorateId}`;
+          if (this.pinnedRegionId === key) {
+            this.pinnedRegionId = null;
+            this.hideTooltip();
+          } else {
+            this.pinnedRegionId = key;
+            this.showTooltipHtml(closedHtml, e);
+          }
+        });
         closedGroup.appendChild(polygon);
 
         const x = electorateRegions.reduce((sum, region) => sum + region.centroid.x, 0) / electorateRegions.length;
@@ -364,7 +455,9 @@ export class BoardRenderer {
         label.setAttribute('paint-order', 'stroke');
         label.setAttribute('font-size', '16');
         label.setAttribute('font-weight', '800');
-        label.textContent = `${ELECTORATE_SHORT_NAMES[electorateId] ?? electorate.name} CLOSED`;
+        label.textContent = t('board.closedLabel', {
+          electorate: getElectorateShortName(electorateId)
+        });
         closedGroup.appendChild(label);
       }
     }
@@ -433,9 +526,38 @@ export class BoardRenderer {
     glow.setAttribute('cx', `${x}`);
     glow.setAttribute('cy', `${y}`);
     glow.setAttribute('r', `${radius}`);
-    // Look comes from .piece-selection-glow in styles.css.
     glow.style.display = this.selectableSpaces.has(regionId) ? '' : 'none';
     return glow;
+  }
+
+  /**
+   * Renders a high-contrast player symbol badge when color-blind mode is enabled.
+   */
+  private createPlayerSymbolBadge(seat: number, cx: number, cy: number, radius: number): SVGGElement {
+    const ns = 'http://www.w3.org/2000/svg';
+    const badge = document.createElementNS(ns, 'g');
+    badge.setAttribute('class', 'piece-symbol-badge');
+
+    const bg = document.createElementNS(ns, 'circle');
+    bg.setAttribute('cx', `${cx}`);
+    bg.setAttribute('cy', `${cy}`);
+    bg.setAttribute('r', `${radius}`);
+    bg.setAttribute('fill', '#0f172a');
+    bg.setAttribute('stroke', '#ffffff');
+    bg.setAttribute('stroke-width', '1.5');
+    badge.appendChild(bg);
+
+    const pathD = getPlayerSymbolPath(seat, this.renderOptions.bgs);
+    const scale = (radius * 1.25) / 24;
+    const tx = cx - 12 * scale;
+    const ty = cy - 12 * scale;
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', pathD);
+    path.setAttribute('fill', '#ffffff');
+    path.setAttribute('transform', `translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${scale.toFixed(4)})`);
+    badge.appendChild(path);
+
+    return badge;
   }
 
   private createAristocratPiece(noble: Aristocrat, x: number, y: number, isElector: boolean, regionId: string): SVGElement {
@@ -444,8 +566,8 @@ export class BoardRenderer {
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 
-    const playerColor = this.currentState?.players[noble.player]?.color || 'red';
-    const colorHex = PLAYER_HEX[playerColor];
+    const colorHex = getPlayerHex(this.currentState, noble.player, this.renderOptions.bgs);
+    const textColor = getContrastTextColor(colorHex);
 
     g.appendChild(this.createSelectionGlow(regionId, x, y, 33));
 
@@ -461,7 +583,6 @@ export class BoardRenderer {
       )
     );
 
-    // The age badge and tower count identify the noble type.
     const ageText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     ageText.setAttribute('x', `${x}`);
     ageText.setAttribute('y', `${y + 15}`);
@@ -469,11 +590,15 @@ export class BoardRenderer {
     ageText.setAttribute('font-weight', 'bold');
     ageText.setAttribute('font-size', '17');
     ageText.setAttribute('font-family', 'sans-serif');
-    ageText.setAttribute('fill', '#ffffff');
+    ageText.setAttribute('fill', textColor);
     ageText.textContent = `${noble.age}`;
     g.appendChild(ageText);
 
     g.appendChild(this.createTowerIcon(noble.side, x, y - 19, 16));
+
+    if (this.renderOptions.colorBlind) {
+      g.appendChild(this.createPlayerSymbolBadge(noble.player, x + 19, y - 19, 8.5));
+    }
 
     return g;
   }
@@ -484,12 +609,11 @@ export class BoardRenderer {
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 
-    const playerColor = this.currentState?.players[noble.player]?.color || 'red';
-    const colorHex = PLAYER_HEX[playerColor];
+    const colorHex = getPlayerHex(this.currentState, noble.player, this.renderOptions.bgs);
+    const textColor = getContrastTextColor(colorHex);
 
     g.appendChild(this.createSelectionGlow(regionId, x, y, 37.5));
 
-    // Emperor token keeps the same square silhouette as other aristocrats.
     g.appendChild(
       this.createSquareTokenShape(
         x,
@@ -502,10 +626,8 @@ export class BoardRenderer {
       )
     );
 
-    // Keep the tower icon above the age label on the Emperor's token.
     g.appendChild(this.createTowerIcon(noble.side, x, y - 22, 18));
 
-    // Age text
     const ageText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     ageText.setAttribute('x', `${x}`);
     ageText.setAttribute('y', `${y + 17}`);
@@ -513,9 +635,13 @@ export class BoardRenderer {
     ageText.setAttribute('font-weight', 'bold');
     ageText.setAttribute('font-size', '18');
     ageText.setAttribute('font-family', 'sans-serif');
-    ageText.setAttribute('fill', '#ffffff');
+    ageText.setAttribute('fill', textColor);
     ageText.textContent = `${noble.age}`;
     g.appendChild(ageText);
+
+    if (this.renderOptions.colorBlind) {
+      g.appendChild(this.createPlayerSymbolBadge(noble.player, x + 21, y - 21, 9));
+    }
 
     return g;
   }
@@ -556,15 +682,13 @@ export class BoardRenderer {
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 
-    const playerColor = this.currentState?.players[knight.player]?.color || 'red';
-    const colorHex = PLAYER_HEX[playerColor];
+    const colorHex = getPlayerHex(this.currentState, knight.player, this.renderOptions.bgs);
 
     if (regionId) {
       g.appendChild(this.createSelectionGlow(regionId, x, y, 24));
     }
 
     if (inCastle) {
-      // Castle wall crenelations backdrop
       const castleBorder = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       castleBorder.setAttribute('cx', `${x}`);
       castleBorder.setAttribute('cy', `${y}`);
@@ -577,8 +701,11 @@ export class BoardRenderer {
     }
 
     g.appendChild(this.createSquareTokenShape(x, y, colorHex, '#ffffff', 1.8, 17));
-
     g.appendChild(this.createTowerIcon('baron', x, y - 9, 14));
+
+    if (this.renderOptions.colorBlind) {
+      g.appendChild(this.createPlayerSymbolBadge(knight.player, x + 13, y - 13, 7.5));
+    }
 
     return g;
   }
@@ -590,16 +717,18 @@ export class BoardRenderer {
     g.style.pointerEvents = 'none';
 
     const isEmpire = city.player === 'empire';
-    const playerColor = !isEmpire ? this.currentState?.players[city.player as number]?.color || 'red' : null;
-    const emperorColor = this.currentState?.players[this.currentState.emperorPlayer]?.color || 'red';
-    const colorHex = isEmpire ? '#f8fafc' : PLAYER_HEX[playerColor!];
-    const strokeHex = isEmpire ? PLAYER_HEX[emperorColor] : '#ffffff';
+    const emperorSeat = this.currentState?.emperorPlayer ?? 0;
+    const colorHex = isEmpire
+      ? '#f8fafc'
+      : getPlayerHex(this.currentState, city.player as number, this.renderOptions.bgs);
+    const strokeHex = isEmpire
+      ? getPlayerHex(this.currentState, emperorSeat, this.renderOptions.bgs)
+      : '#ffffff';
 
     if (regionId) {
       g.appendChild(this.createSelectionGlow(regionId, x, y, 28));
     }
 
-    // City tile: 42×28 rectangle centered on (x, y)
     const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     rect.setAttribute('x', `${x - 21}`);
     rect.setAttribute('y', `${y - 14}`);
@@ -619,11 +748,15 @@ export class BoardRenderer {
     icon.textContent = isEmpire ? '🏛️' : '🏰';
     g.appendChild(icon);
 
+    if (this.renderOptions.colorBlind && !isEmpire) {
+      g.appendChild(this.createPlayerSymbolBadge(city.player as number, x + 17, y - 11, 7.5));
+    }
+
     return g;
   }
 
   // ==========================================
-  // Tooltip Handling
+  // Tooltip Handling (Viewport-Clamped)
   // ==========================================
 
   private showTooltip(region: RegionData, event: MouseEvent): void {
@@ -637,23 +770,83 @@ export class BoardRenderer {
   }
 
   private moveTooltip(event: MouseEvent): void {
-    const bounds = this.container.getBoundingClientRect();
-    const x = event.clientX - bounds.left + 15;
-    const y = event.clientY - bounds.top + 15;
-    this.tooltipEl.style.left = `${x}px`;
-    this.tooltipEl.style.top = `${y}px`;
+    const wrapperBounds = this.boardWrapper.getBoundingClientRect();
+    const tipWidth = this.tooltipEl.offsetWidth || 240;
+    const tipHeight = this.tooltipEl.offsetHeight || 72;
+    const margin = 8;
+    const offset = 14;
+
+    // Start to the bottom-right of pointer in viewport coordinates
+    let clientX = event.clientX + offset;
+    let clientY = event.clientY + offset;
+
+    // Flip horizontally if overflowing the viewport or wrapper right edge
+    const maxViewportX = window.innerWidth - tipWidth - margin;
+    const maxWrapperX = wrapperBounds.right - tipWidth - margin;
+    if (clientX > Math.min(maxViewportX, maxWrapperX)) {
+      clientX = event.clientX - tipWidth - offset;
+    }
+
+    // Flip vertically if overflowing the viewport or wrapper bottom edge
+    const maxViewportY = window.innerHeight - tipHeight - margin;
+    const maxWrapperY = wrapperBounds.bottom - tipHeight - margin;
+    if (clientY > Math.min(maxViewportY, maxWrapperY)) {
+      clientY = event.clientY - tipHeight - offset;
+    }
+
+    // Final hard clamp inside both viewport and wrapper
+    const minX = Math.max(margin, wrapperBounds.left + margin);
+    const maxX = Math.max(minX, Math.min(window.innerWidth - tipWidth - margin, wrapperBounds.right - tipWidth - margin));
+    const minY = Math.max(margin, wrapperBounds.top + margin);
+    const maxY = Math.max(minY, Math.min(window.innerHeight - tipHeight - margin, wrapperBounds.bottom - tipHeight - margin));
+
+    clientX = Math.min(maxX, Math.max(minX, clientX));
+    clientY = Math.min(maxY, Math.max(minY, clientY));
+
+    this.tooltipEl.style.left = `${Math.round(clientX - wrapperBounds.left)}px`;
+    this.tooltipEl.style.top = `${Math.round(clientY - wrapperBounds.top)}px`;
   }
 
   private hideTooltip(): void {
     this.tooltipEl.style.display = 'none';
   }
 
+  private formatPlayerRef(seat: number): string {
+    const p = this.currentState?.players[seat];
+    if (!p) return t('common.playerFallback', { num: seat + 1 });
+    return `${p.name} (${getColorName(p.color)})`;
+  }
+
+  private getLocalizedRegionName(region: RegionData): string {
+    if (region.id === 'throne') return t('board.throne.title');
+    if (region.type === 'emperor action') {
+      const round = region.id.match(/^round-(\d+)$/)?.[1];
+      if (round) return t('board.region.emperorRound', { num: round });
+      return region.name;
+    }
+    const parts = region.id.split('-');
+    const eId = parts[0] as ElectorateId;
+    const eName = getElectorateShortName(eId);
+    if (region.id.includes('privilege')) return t('board.region.privilege', { electorate: eName });
+    if (region.id.includes('elector')) return t('board.region.elector', { electorate: eName });
+    if (region.id.includes('aristocrat') && parts[2]) {
+      return t('board.region.aristocrat', { electorate: eName, num: parts[2] });
+    }
+    if (region.id.includes('city') && parts[2]) {
+      return t('board.region.city', { electorate: eName, num: parts[2] });
+    }
+    if (region.id.includes('castle') && parts[2]) {
+      return t('board.region.castle', { electorate: eName, num: parts[2] });
+    }
+    return region.name;
+  }
+
   private getPhaseDescription(phase: GameData['phase'], isCurrent: boolean): string {
-    const { title, icon } = PHASE_TITLES[phase];
-    const items = (PHASE_SUMMARIES[phase] ?? []).map((line) => `<li>${line}</li>`).join('');
-    const current = isCurrent ? `<div class="tooltip-prompt">▶ Current phase</div>` : '';
+    const { title, icon } = getPhaseTitle(phase);
+    const items = getPhaseSummary(phase).map((line) => `<li>${escapeHtml(line)}</li>`).join('');
+    const current = isCurrent ? `<div class="tooltip-prompt">${escapeHtml(t('board.currentPhase'))}</div>` : '';
     return `
-      <div class="tooltip-title">${icon} ${title}</div>
+      <div class="tooltip-title">${icon} ${escapeHtml(title)}</div>
       <ul class="tooltip-desc tooltip-list">${items}</ul>
       ${current}
     `;
@@ -661,20 +854,19 @@ export class BoardRenderer {
 
   private getSpaceDescription(region: RegionData): string {
     const isSelectable = this.selectableSpaces.has(region.id);
-    const selectPrompt = isSelectable ? `<div class="tooltip-prompt">👉 Click to select this space</div>` : '';
+    const selectPrompt = isSelectable
+      ? `<div class="tooltip-prompt">${escapeHtml(t('board.clickToSelect'))}</div>`
+      : '';
+    const regionTitle = escapeHtml(this.getLocalizedRegionName(region));
 
     if (region.type === 'emperor action') {
       const round = Number(region.id.match(/^round-(\d+)$/)?.[1]);
-      const rewards: Record<number, string> = {
-        1: '2 victory points + place 1 Empire City',
-        2: '2 victory points + place 1 Empire City',
-        3: '2 victory points + 1 thaler + move 1 Empire City',
-        4: '1 victory point + 2 thalers',
-        5: '1 victory point'
-      };
+      const rewardKey = (round >= 1 && round <= 5
+        ? `board.emperorAction.round${round}`
+        : 'board.emperorAction.default') as MessageKey;
       return `
-        <div class="tooltip-title">👑 ${region.name}</div>
-        <div class="tooltip-desc">${rewards[round] ?? 'Emperor Action'}</div>
+        <div class="tooltip-title">👑 ${regionTitle}</div>
+        <div class="tooltip-desc">${escapeHtml(t(rewardKey))}</div>
         ${selectPrompt}
       `;
     }
@@ -682,11 +874,16 @@ export class BoardRenderer {
     if (region.id === 'throne') {
       const noble = this.currentState?.emperorNoble;
       const empPlayer = noble ? this.currentState?.players[noble.player] : null;
+      const desc = noble && empPlayer
+        ? t('board.throne.occupied', {
+            kind: noble.side === 'couple' ? t('common.couple') : t('common.baron'),
+            player: this.formatPlayerRef(empPlayer.id),
+            age: noble.age
+          })
+        : t('board.throne.vacant');
       return `
-        <div class="tooltip-title">👑 The Imperial Throne</div>
-        <div class="tooltip-desc">
-          ${noble && empPlayer ? `Occupied by Emperor ${noble.side === 'couple' ? 'Couple' : 'Baron'} (Player ${empPlayer.id + 1} - ${empPlayer.color}, Age: ${noble.age})` : 'Vacant throne'}
-        </div>
+        <div class="tooltip-title">👑 ${escapeHtml(t('board.throne.title'))}</div>
+        <div class="tooltip-desc">${escapeHtml(desc)}</div>
         ${selectPrompt}
       `;
     }
@@ -694,27 +891,30 @@ export class BoardRenderer {
     const parts = region.id.split('-');
     const eId = parts[0] as ElectorateId;
     const electorate = this.currentState?.electorates[eId];
-    const eName = ELECTORATE_SHORT_NAMES[eId] || eId;
 
     if (region.id.includes('privilege')) {
       const used = electorate?.privilegeUsed;
-      const description = PRIVILEGE_DESCRIPTIONS[eId];
+      const description = getPrivilegeDescription(eId);
       return `
-        <div class="tooltip-title">📜 ${region.name}</div>
-        <div class="tooltip-desc">${used ? 'Used this round' : 'Available'}</div>
-        ${description ? `<div class="tooltip-desc">${description}</div>` : ''}
+        <div class="tooltip-title">📜 ${regionTitle}</div>
+        <div class="tooltip-desc">${escapeHtml(used ? t('board.privilege.used') : t('board.privilege.available'))}</div>
+        ${description ? `<div class="tooltip-desc">${escapeHtml(description)}</div>` : ''}
         ${selectPrompt}
       `;
     }
 
     if (region.id.includes('elector')) {
       const elector = electorate?.elector;
-      const pColor = elector ? this.currentState?.players[elector.player]?.color : null;
+      const desc = elector
+        ? t('board.elector.occupied', {
+            player: this.formatPlayerRef(elector.player),
+            kind: elector.side === 'couple' ? t('common.couple') : t('common.baron'),
+            age: elector.age
+          })
+        : t('board.elector.empty');
       return `
-        <div class="tooltip-title">👑 ${region.name}</div>
-        <div class="tooltip-desc">
-          ${elector ? `Elector: Player ${elector.player + 1} (${pColor}), ${elector.side}, Age ${elector.age}` : 'Empty elector seat'}
-        </div>
+        <div class="tooltip-title">👑 ${regionTitle}</div>
+        <div class="tooltip-desc">${escapeHtml(desc)}</div>
         ${selectPrompt}
       `;
     }
@@ -722,19 +922,23 @@ export class BoardRenderer {
     if (region.id.includes('aristocrat')) {
       const idx = parseInt(parts[2], 10) - 1;
       const piece = electorate?.aristocratSpaces[idx];
-      let occupantStr = 'Empty space';
+      let occupantStr = t('board.aristocrat.empty');
       if (piece) {
         if ('side' in piece) {
-          const p = this.currentState?.players[piece.player];
-          occupantStr = `Noble: Player ${piece.player + 1} (${p?.color}), ${piece.side}, Age ${piece.age}`;
+          occupantStr = t('board.aristocrat.noble', {
+            player: this.formatPlayerRef(piece.player),
+            kind: piece.side === 'couple' ? t('common.couple') : t('common.baron'),
+            age: piece.age
+          });
         } else {
-          const p = this.currentState?.players[piece.player];
-          occupantStr = `Knight: Player ${piece.player + 1} (${p?.color})`;
+          occupantStr = t('board.aristocrat.knight', {
+            player: this.formatPlayerRef(piece.player)
+          });
         }
       }
       return `
-        <div class="tooltip-title">🏰 ${region.name}</div>
-        <div class="tooltip-desc">${occupantStr}</div>
+        <div class="tooltip-title">🏰 ${regionTitle}</div>
+        <div class="tooltip-desc">${escapeHtml(occupantStr)}</div>
         ${selectPrompt}
       `;
     }
@@ -742,17 +946,19 @@ export class BoardRenderer {
     if (region.id.includes('city')) {
       const idx = parseInt(parts[2], 10) - 1;
       const city = electorate?.citySpaces[idx];
-      let occupantStr = 'Empty city space';
+      let occupantStr = t('board.city.empty');
       if (city) {
-        if (city.player === 'empire') occupantStr = '🏛️ Imperial City';
-        else {
-          const p = this.currentState?.players[city.player as number];
-          occupantStr = `🏰 City of Player ${Number(city.player) + 1} (${p?.color})`;
+        if (city.player === 'empire') {
+          occupantStr = t('board.city.imperial');
+        } else {
+          occupantStr = t('board.city.player', {
+            player: this.formatPlayerRef(Number(city.player))
+          });
         }
       }
       return `
-        <div class="tooltip-title">🏙️ ${region.name}</div>
-        <div class="tooltip-desc">${occupantStr}</div>
+        <div class="tooltip-title">🏙️ ${regionTitle}</div>
+        <div class="tooltip-desc">${escapeHtml(occupantStr)}</div>
         ${selectPrompt}
       `;
     }
@@ -760,16 +966,16 @@ export class BoardRenderer {
     if (region.id.includes('castle')) {
       const idx = parseInt(parts[2], 10) - 1;
       const knight = electorate?.castleSpaces[idx];
-      const p = knight ? this.currentState?.players[knight.player] : null;
+      const desc = knight
+        ? t('board.castle.occupied', { player: this.formatPlayerRef(knight.player) })
+        : t('board.castle.empty');
       return `
-        <div class="tooltip-title">🛡️ ${region.name}</div>
-        <div class="tooltip-desc">
-          ${knight ? `Castle garrisoned by Knight of Player ${knight.player + 1} (${p?.color})` : 'Empty castle'}
-        </div>
+        <div class="tooltip-title">🛡️ ${regionTitle}</div>
+        <div class="tooltip-desc">${escapeHtml(desc)}</div>
         ${selectPrompt}
       `;
     }
 
-    return `<div class="tooltip-title">${region.name}</div>${selectPrompt}`;
+    return `<div class="tooltip-title">${regionTitle}</div>${selectPrompt}`;
   }
 }

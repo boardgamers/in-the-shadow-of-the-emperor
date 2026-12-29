@@ -1,38 +1,49 @@
-import { PHASE_TITLES, PLAYER_HEX } from '../constants.js';
+import { getPlayerHex, renderPlayerSymbolHtml, type ViewerRenderContext } from '../appearance.js';
+import { getPhaseTitle } from '../constants.js';
+import { t } from '../i18n.js';
 import type { GameData } from '../types.js';
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]!);
+}
 
 export class HeaderComponent {
   private container: HTMLElement;
+  private onOpenChat?: () => void;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, onOpenChat?: () => void) {
     this.container = container;
+    this.onOpenChat = onOpenChat;
   }
 
-  public render(data: GameData, activeSeat?: number): void {
-    const phaseInfo = PHASE_TITLES[data.phase] || {
-      title: data.phase,
-      subtitle: '',
-      icon: '🎲'
-    };
-
+  public render(data: GameData, ctx: ViewerRenderContext): void {
+    const phaseInfo = getPhaseTitle(data.phase);
     const rivalPlayer = data.rivalPlayer !== null ? data.players[data.rivalPlayer] : null;
+    const rivalHex = rivalPlayer ? getPlayerHex(data, rivalPlayer.id, ctx.bgs) : '#94a3b8';
 
-    // Pending decisions can belong to a different player than the phase's
-    // activePlayerIndex (for example, the card owner chooses the election target).
+    // Pending decisions can belong to a different player than the phase's activePlayerIndex.
     const activePlayerIds = data.pendingDecision?.activePlayers ?? [data.activePlayerIndex];
     const currentP = data.players[activePlayerIds[0]];
-    const isCurrentPlayer = activeSeat !== undefined && activePlayerIds.includes(activeSeat);
+    const turnHex = currentP ? getPlayerHex(data, currentP.id, ctx.bgs) : '#94a3b8';
+    const isCurrentPlayer = !ctx.replayActive && ctx.activeSeat !== undefined && activePlayerIds.includes(ctx.activeSeat);
+    const showChat = ctx.platformChat === true && ctx.analysis !== true;
 
     this.container.innerHTML = `
       <div class="header-container">
         <!-- Left: Game Info & Round Track -->
         <div class="header-left">
           <div class="header-game-title">
-            <span class="imperial-eagle">🦅</span>
-            <span class="game-title-text">In the Shadow of the Emperor</span>
+            <span class="imperial-eagle" aria-hidden="true">🦅</span>
+            <span class="game-title-text">${escapeHtml(t('game.title'))}</span>
           </div>
           <div class="round-tracker">
-            <span class="round-label">Round:</span>
+            <span class="round-label">${escapeHtml(t('header.round'))}</span>
             <div class="round-pills">
               ${[1, 2, 3, 4, 5]
                 .map(
@@ -50,23 +61,39 @@ export class HeaderComponent {
         <!-- Middle: Phase Status -->
         <div class="header-phase-card">
           <div class="phase-badge">
-            <span class="phase-icon">${phaseInfo.icon}</span>
-            <span class="phase-title">${phaseInfo.title}</span>
+            <span class="phase-icon" aria-hidden="true">${phaseInfo.icon}</span>
+            <span class="phase-title">${escapeHtml(phaseInfo.title)}</span>
           </div>
-          <div class="phase-subtitle">${phaseInfo.subtitle}</div>
+          <div class="phase-subtitle">${escapeHtml(phaseInfo.subtitle)}</div>
         </div>
 
-        <!-- Right: Rival Badge & Turn Status -->
+        <!-- Right: Replay Pill, Chat Button, Rival Badge & Turn Status -->
         <div class="header-right">
+          ${
+            ctx.replayActive
+              ? `<span class="header-replay-pill" role="status">⏪ ${escapeHtml(t('header.replayBadge', { current: ctx.replayIndex, end: ctx.replayEnd }))}</span>`
+              : ''
+          }
+
+          ${
+            showChat
+              ? `<button type="button" id="btn-open-chat" class="btn btn-chat" aria-label="${escapeHtml(t('header.openChatLabel'))}" title="${escapeHtml(t('header.openChatLabel'))}">
+                  <span aria-hidden="true">💬</span>
+                  <span>${escapeHtml(t('header.chat'))}</span>
+                </button>`
+              : ''
+          }
+
           ${
             rivalPlayer
               ? `
-            <div class="imperial-badge rival-badge" style="border-color: ${PLAYER_HEX[rivalPlayer.color]};">
-              <span class="badge-icon">⚔️</span>
+            <div class="imperial-badge rival-badge" style="border-color: ${rivalHex};">
+              <span class="badge-icon" aria-hidden="true">⚔️</span>
               <div class="badge-text">
-                <span class="badge-label">Rival</span>
-                <span class="badge-value" style="color: ${PLAYER_HEX[rivalPlayer.color]};">
-                  ${rivalPlayer.name}
+                <span class="badge-label">${escapeHtml(t('header.rival'))}</span>
+                <span class="badge-value" style="color: ${rivalHex};">
+                  ${renderPlayerSymbolHtml(rivalPlayer.id, rivalHex, ctx.colorBlind, ctx.bgs)}
+                  ${escapeHtml(rivalPlayer.name)}
                 </span>
               </div>
             </div>
@@ -75,20 +102,27 @@ export class HeaderComponent {
           }
 
           <!-- Turn Alert -->
-          <div class="turn-indicator ${isCurrentPlayer ? 'is-my-turn' : ''}" style="--turn-color: ${currentP ? PLAYER_HEX[currentP.color] : '#94a3b8'};">
-            <span class="turn-dot" style="background: ${currentP ? PLAYER_HEX[currentP.color] : '#fff'};"></span>
+          <div class="turn-indicator ${isCurrentPlayer ? 'is-my-turn' : ''}" style="--turn-color: ${turnHex};">
+            <span class="turn-dot" style="background: ${currentP ? turnHex : '#fff'};"></span>
+            ${currentP ? renderPlayerSymbolHtml(currentP.id, turnHex, ctx.colorBlind, ctx.bgs) : ''}
             <span class="turn-text">
               ${
                 isCurrentPlayer
-                  ? 'YOUR TURN!'
+                  ? escapeHtml(t('header.yourTurn'))
                   : currentP
-                  ? `Turn: ${currentP.name}`
-                  : 'Waiting...'
+                  ? escapeHtml(t('header.turnOf', { name: currentP.name }))
+                  : escapeHtml(t('header.waiting'))
               }
             </span>
           </div>
         </div>
       </div>
     `;
+
+    if (showChat && this.onOpenChat) {
+      this.container.querySelector('#btn-open-chat')?.addEventListener('click', () => {
+        this.onOpenChat?.();
+      });
+    }
   }
 }

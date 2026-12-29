@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { choosePhase3Move } = await import('../../viewer/src/bot.js');
+import { choosePhase3Move } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateId, GameData, LifeStage } from '../../viewer/src/types.js';
+import type { ElectorateId, GameData, LifeStage } from '../src/types.js';
 
 const noble = (player: number, side: 'baron' | 'couple' = 'baron', age: LifeStage = 15) =>
   ({ id: `n-${Math.random()}`, player, side, age });

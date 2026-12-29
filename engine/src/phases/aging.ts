@@ -110,6 +110,7 @@ export function executeAgingPhase(data: GameData): GameData {
 
 export function replaceEmperorAfterDeath(data: GameData, emperorPlayerId: number, phase: GamePhase): void {
   const emperorPlayer = data.players[emperorPlayerId];
+  if (!emperorPlayer || emperorPlayer.dropped) return;
   const eligibleSpaces: { electorate: string; spaceIndex?: number; grayEminence?: boolean }[] = [];
   for (const electorate of Object.values(data.electorates)) {
     if (electorate.isClosed) continue;

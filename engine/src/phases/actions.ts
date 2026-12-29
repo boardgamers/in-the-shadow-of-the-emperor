@@ -29,8 +29,9 @@ const TRIER_REPLAYABLE_CARDS: ActionCardId[] = [
 ];
 
 export function startActionPhase(data: GameData): void {
-  // If no active player or current active player has already passed, advance to next
-  if (data.players[data.activePlayerIndex].hasPassedActionPhase) {
+  // If no active player or current active player has already passed or dropped, advance to next
+  const active = data.players[data.activePlayerIndex];
+  if (!active || active.hasPassedActionPhase || active.dropped) {
     advanceToNextActionPlayer(data);
   }
 }
@@ -674,14 +675,14 @@ function hasPromotableKnight(data: GameData, player: number): boolean {
   );
 }
 
-function advanceToNextActionPlayer(data: GameData): void {
+export function advanceToNextActionPlayer(data: GameData): void {
   const numPlayers = data.players.length;
   let next = (data.activePlayerIndex + 1) % numPlayers;
 
-  // Find next non-passed player
+  // Find next non-passed, non-dropped player
   let checked = 0;
   while (checked < numPlayers) {
-    if (!data.players[next].hasPassedActionPhase) {
+    if (!data.players[next].hasPassedActionPhase && !data.players[next].dropped) {
       data.activePlayerIndex = next;
       return;
     }

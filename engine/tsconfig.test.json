@@ -1,17 +1,11 @@
 {
-  // Type-checks the engine source together with its tests (the build tsconfig only covers src/).
-  // Uses bundler resolution like vitest does, because the bot tests import the viewer's bot code,
-  // which pulls in image and JSON imports.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": "..",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "resolveJsonModule": true,
+    "rootDir": ".",
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false
   },
-  "include": ["src/**/*", "test/**/*", "../viewer/src/vite-env.d.ts"]
+  "include": ["src/**/*", "test/**/*"]
 }

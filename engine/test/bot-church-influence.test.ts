@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { churchInfluenceBonus, projectedChurchInfluenceGain } = await import('../../viewer/src/bot.js');
+import { churchInfluenceBonus, projectedChurchInfluenceGain } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData } from '../../viewer/src/types.js';
+import type { GameData } from '../src/types.js';
 
 /** Clears every spiritual electorate, then sets up Trier. Players: 0 = bot, 1 = rival family. */
 function trierGame(): GameData {

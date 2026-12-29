@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const BUTTON_STEP = 1.25;
@@ -9,12 +11,17 @@ interface Point {
   y: number;
 }
 
+export interface BoardZoomControls {
+  toolbar: HTMLElement;
+  refreshLabels: () => void;
+}
+
 /**
  * Zooms and pans `canvas` inside `viewport` without affecting the rest of the page.
  * Offsets are fractions of the viewport size, so the view survives window resizes.
- * Returns the toolbar holding the zoom buttons.
+ * Returns the toolbar holding the zoom buttons and a label refresher for i18n.
  */
-export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): HTMLElement {
+export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): BoardZoomControls {
   let zoom = MIN_ZOOM;
   let offsetX = 0;
   let offsetY = 0;
@@ -29,24 +36,34 @@ export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): HTM
 
   const hint = document.createElement('span');
   hint.className = 'board-zoom-hint';
-  hint.textContent = 'Ctrl + scroll or pinch to zoom, drag to move';
 
-  const addButton = (text: string, label: string, onClick: () => void): HTMLButtonElement => {
+  const addButton = (text: string, onClick: () => void): HTMLButtonElement => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'board-zoom-button';
     button.textContent = text;
-    button.title = label;
-    button.setAttribute('aria-label', label);
     button.addEventListener('click', onClick);
     toolbar.append(button);
     return button;
   };
 
   toolbar.append(hint);
-  const outButton = addButton('−', 'Zoom board out', () => zoomAt(zoom / BUTTON_STEP, 0.5, 0.5));
-  const resetButton = addButton('100%', 'Reset board zoom', () => zoomAt(MIN_ZOOM, 0.5, 0.5));
-  const inButton = addButton('+', 'Zoom board in', () => zoomAt(zoom * BUTTON_STEP, 0.5, 0.5));
+  const outButton = addButton('−', () => zoomAt(zoom / BUTTON_STEP, 0.5, 0.5));
+  const resetButton = addButton('100%', () => zoomAt(MIN_ZOOM, 0.5, 0.5));
+  const inButton = addButton('+', () => zoomAt(zoom * BUTTON_STEP, 0.5, 0.5));
+
+  function refreshLabels(): void {
+    hint.textContent = t('board.zoomHint');
+    const outLabel = t('board.zoomOut');
+    const resetLabel = t('board.zoomReset');
+    const inLabel = t('board.zoomIn');
+    outButton.title = outLabel;
+    outButton.setAttribute('aria-label', outLabel);
+    resetButton.title = resetLabel;
+    resetButton.setAttribute('aria-label', resetLabel);
+    inButton.title = inLabel;
+    inButton.setAttribute('aria-label', inLabel);
+  }
 
   function apply(): void {
     // Keep the board covering the whole viewport.
@@ -169,6 +186,7 @@ export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): HTM
     e.stopPropagation();
   }, true);
 
+  refreshLabels();
   apply();
-  return toolbar;
+  return { toolbar, refreshLabels };
 }

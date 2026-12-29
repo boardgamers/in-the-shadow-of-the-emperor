@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { expectedElectionVote } = await import('../../viewer/src/bot.js');
+import { expectedElectionVote } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateId, GameData } from '../../viewer/src/types.js';
+import type { ElectorateId, GameData } from '../src/types.js';
 
 /**
  * Player 0 is the Emperor, player 1 the Rival, player 2 the voting bot, player 3 another voter.

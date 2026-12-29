@@ -1,6 +1,6 @@
 /**
  * Phase V: New Electors resolution logic
- * 
+ *
  * For each electorate, tally power points of all players present.
  * The player with the most power points becomes the new Elector.
  * Ties are broken by the Emperor.
@@ -112,7 +112,7 @@ export function tallyPowerPoints(
  * Sets pendingDecision if a tie-break is needed.
  */
 export function executeNewElectorsPhase(data: GameData): void {
-  const grayOwner = data.players.find(player => player.actionCardsUsedThisRound.includes('gray_eminence'));
+  const grayOwner = data.players.find(player => !player.dropped && player.actionCardsUsedThisRound.includes('gray_eminence'));
   if (grayOwner) {
     if (grayOwner.baronsInSupply <= 0) {
       data.log.push({
@@ -170,7 +170,7 @@ export function executeNewElectorsPhase(data: GameData): void {
       const previousElector = electorate.elector?.player;
       const currentElectorIsEligible = electorate.elector !== null &&
         (electorate.category !== 'spiritual' || electorate.elector.side === 'baron');
-      
+
       // A spiritual electorate can only be held by a Baron. A player must
       // have an eligible aristocrat in the electorate to claim a vacated seat.
       if (previousElector !== winner || !currentElectorIsEligible) {
@@ -361,7 +361,7 @@ export function relocateDisplacedElector(data: GameData, electorate: ElectorateS
 
   const knightSlots = electorate.aristocratSpaces
     .map((piece, index) => ({ piece, index }))
-    .filter((slot): slot is { piece: Knight; index: number } => 
+    .filter((slot): slot is { piece: Knight; index: number } =>
       slot.piece !== null && !('side' in slot.piece) && canEnterSpace(data, electorate, slot.index, oldElector)
     );
   const knightSlot = knightSlots.find(slot => slot.piece.player !== oldElector.player) ?? knightSlots[0];

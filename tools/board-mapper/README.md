@@ -11,8 +11,7 @@ You do not need to install anything or run a server.
 Simply double-click:
 `tools/board-mapper/index.html`
 
-Or open it directly in Google Chrome, Edge, Firefox, or Safari:
-`file:///c:/Users/Fabio/Documents/Antigravity/In%20the%20Shadow%20of%20the%20Emperor/tools/board-mapper/index.html`
+Or open `tools/board-mapper/index.html` directly in Google Chrome, Edge, Firefox, or Safari.
 
 ---
 

@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { hasBaronInElectorate, countBaronsInElectorate, choosePhase4Move, choosePermitElectorates, isBotWinningInElectorate } = await import('../../viewer/src/bot.js');
+import { hasBaronInElectorate, countBaronsInElectorate, choosePhase4Move, choosePermitElectorates, isBotWinningInElectorate } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateState, GameData, Move } from '../../viewer/src/types.js';
+import type { ElectorateState, GameData, Move } from '../src/types.js';
 
 describe('Bot Permit Spiritual Electorate', () => {
   it('correctly counts barons and identifies when bot has no baron in electorate', () => {
@@ -148,6 +142,7 @@ describe('Bot Permit Spiritual Electorate', () => {
 
     const chosenSides = new Set<string>();
     for (let i = 0; i < 50; i++) {
+      data.seed = `test-permit-spiritual-with-baron-${i}`;
       const move = choosePhase4Move(data, botPlayer);
       if (move.type === 'buy_action_card' && move.cardId === 'permit') {
         chosenSides.add(move.targetData?.side as string);
@@ -198,6 +193,7 @@ describe('Bot Permit Spiritual Electorate', () => {
 
     const chosenSides = new Set<string>();
     for (let i = 0; i < 50; i++) {
+      data.seed = `test-permit-secular-${i}`;
       const move = choosePhase4Move(data, botPlayer);
       if (move.type === 'buy_action_card' && move.cardId === 'permit') {
         chosenSides.add(move.targetData?.side as string);

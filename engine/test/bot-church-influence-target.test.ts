@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { chooseChurchInfluenceTarget } = await import('../../viewer/src/bot.js');
+import { chooseChurchInfluenceTarget } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateId, GameData } from '../../viewer/src/types.js';
+import type { ElectorateId, GameData } from '../src/types.js';
 
 /**
  * Phase VI. Player 0 is the Emperor (14 VP), player 1 the Rival and card holder (10 VP);

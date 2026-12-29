@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { scoreMoveCandidate, choosePhase4Move } = await import('../../viewer/src/bot.js');
+import { scoreMoveCandidate, choosePhase4Move } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData, Move } from '../../viewer/src/types.js';
+import type { GameData, Move } from '../src/types.js';
 
 describe('Bot Move Card Strategic Targeting', () => {
   it('penalizes moves that destroy bot lead in fromElectorate', () => {
@@ -194,6 +188,7 @@ describe('Bot Move Card Strategic Targeting', () => {
     let doctorChosen = 0;
     let popeChosen = 0;
     for (let i = 0; i < 200; i++) {
+      data.seed = `test-doctor-priority-${i}`;
       const move = choosePhase4Move(data, botPlayer);
       if (move.type === 'buy_action_card') {
         if (move.cardId === 'doctor') doctorChosen++;

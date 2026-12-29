@@ -20,7 +20,8 @@ describe('Full Game & BGS Contract Integration Test', () => {
     expect(data.players.length).toBe(3);
     expect(round(data)).toBe(1);
     expect(ended(data)).toBe(false);
-    expect(logLength(data)).toBeGreaterThan(0);
+    expect(logLength(data)).toBe(0);
+    expect(data.log.length).toBeGreaterThan(0);
 
     // Test logSlice
     const slice = logSlice(data, { player: 0, start: 0, end: 3 }) as { log: any[] };

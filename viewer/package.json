@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@boardgamers/protocol": "^0.10.0"
+    "@boardgamers/protocol": "^0.15.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

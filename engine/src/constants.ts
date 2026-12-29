@@ -7,6 +7,13 @@ import { ActionCardId, CardColor, ElectorateCategory, ElectorateId, PlayerColor 
 
 export const PLAYER_COLORS: PlayerColor[] = ['red', 'blue', 'yellow', 'green'];
 
+export const PLAYER_COLOR_HEX: Record<PlayerColor, string> = {
+  red: '#c0392b',
+  blue: '#2980b9',
+  yellow: '#d4ac0d',
+  green: '#27ae60'
+};
+
 export interface ElectorateDefinition {
   id: ElectorateId;
   name: string;

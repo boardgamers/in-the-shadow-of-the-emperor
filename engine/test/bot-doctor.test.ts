@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { doctorHasEffectBeforeEnd, choosePhase4Move } = await import('../../viewer/src/bot.js');
+import { doctorHasEffectBeforeEnd, choosePhase4Move } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData, LifeStage } from '../../viewer/src/types.js';
+import type { GameData, LifeStage } from '../src/types.js';
 
 /** Saxony holds one aristocrat of the given owner and age; everything else is empty. */
 function board(round: number, owner: number, age: LifeStage): GameData {

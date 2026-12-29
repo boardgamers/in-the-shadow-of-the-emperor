@@ -10,6 +10,10 @@ import { gainThalers } from '../thalers.js';
 export function executeEmperorAction(data: GameData): void {
   const reward = ROUND_TRACK_REWARDS[data.round];
   const emperor = data.players[data.emperorPlayer];
+  if (!emperor || emperor.dropped) {
+    data.phase = 'phase_8_end_of_round';
+    return;
+  }
   const emperorLabel = `Emperor ${emperor.name}`;
 
   // Award VP & Thalers

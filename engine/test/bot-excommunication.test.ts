@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { chooseExcommunicationTarget } = await import('../../viewer/src/bot.js');
+import { chooseExcommunicationTarget } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateId, GameData } from '../../viewer/src/types.js';
+import type { ElectorateId, GameData } from '../src/types.js';
 
 /**
  * Seats 0-3. Player 0 is the Emperor (10 VP), player 1 the Rival (14 VP), so a

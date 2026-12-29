@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { rivalCanWin, rivalElectionForecast, choosePhase4Move, projectedVictoryPoints } = await import('../../viewer/src/bot.js');
+import { rivalCanWin, rivalElectionForecast, choosePhase4Move, projectedVictoryPoints } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateId, GameData } from '../../viewer/src/types.js';
+import type { ElectorateId, GameData } from '../src/types.js';
 
 /**
  * Electors are seated Barons with nothing else on the board, so each holder keeps their

@@ -2,8 +2,19 @@
   "name": "@boardgamers/in-the-shadow-of-the-emperor-engine",
   "version": "1.0.0",
   "description": "Game engine for In the Shadow of the Emperor on Boardgamers.space",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
@@ -18,6 +29,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@boardgamers/protocol": "^0.15.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }

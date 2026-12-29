@@ -7,7 +7,7 @@ import { describeNoble, joinNames, knightOwner, plural, logTime, nextPieceId } f
 import { canEnterSpace, pushOutKnight } from '../pushing.js';
 
 export function isElectionNeeded(data: GameData): boolean {
-  return data.rivalPlayer !== null;
+  return data.rivalPlayer !== null && !data.players[data.rivalPlayer]?.dropped;
 }
 
 /**
@@ -17,7 +17,7 @@ export function isElectionNeeded(data: GameData): boolean {
  */
 export function getPendingVoters(data: GameData): number[] {
   return data.players
-    .filter(p => p.id !== data.emperorPlayer && p.id !== data.rivalPlayer && p.vote === null)
+    .filter(p => !p.dropped && p.id !== data.emperorPlayer && p.id !== data.rivalPlayer && p.vote === null)
     .filter(p => calculatePlayerVotes(data, p.id) > 0)
     .map(p => p.id);
 }
@@ -146,7 +146,7 @@ export function handleElectionMove(data: GameData, move: Move, player: number): 
       });
       const dethronedNoble = data.pendingDecision.data?.dethronedNoble as Aristocrat | undefined;
       const dethronedPlayer = data.pendingDecision.data?.dethronedPlayer as number | undefined;
-      if (dethronedNoble && dethronedPlayer !== undefined) {
+      if (dethronedNoble && dethronedPlayer !== undefined && !data.players[dethronedPlayer]?.dropped) {
         data.pendingDecision = {
           type: 'dethroned_emperor_choice',
           activePlayers: [dethronedPlayer],
@@ -206,6 +206,7 @@ export function executeEmperorElection(data: GameData): void {
     data.players[playerId].vote || (playerId === emperor ? 'emperor' : playerId === rival ? 'rival' : 'emperor');
 
   for (const p of data.players) {
+    if (p.dropped) continue;
     const votes = breakdowns[p.id].total;
     if (voteOf(p.id) === 'emperor') emperorVotes += votes;
     else rivalVotes += votes;
@@ -213,19 +214,20 @@ export function executeEmperorElection(data: GameData): void {
 
   const sideDetails = (side: 'emperor' | 'rival') => {
     const voters = data.players
-      .filter(p => voteOf(p.id) === side && breakdowns[p.id].total > 0)
+      .filter(p => !p.dropped && voteOf(p.id) === side && breakdowns[p.id].total > 0)
       .sort((a, b) => breakdowns[b.id].total - breakdowns[a.id].total || a.id - b.id);
     return voters.length ? ` (${voters.map(p => `${p.name} ${breakdowns[p.id].total}`).join(', ')})` : '';
   };
 
   const notes: string[] = [];
   for (const p of data.players) {
+    if (p.dropped) continue;
     const extras: string[] = [];
     if (breakdowns[p.id].pope > 0) extras.push(`+${breakdowns[p.id].pope} from the Pope card`);
     if (breakdowns[p.id].churchInfluence > 0) extras.push(`+${breakdowns[p.id].churchInfluence} from Church Influence`);
     if (extras.length) notes.push(`${p.name}'s total includes ${joinNames(extras)}.`);
   }
-  const abstainers = data.players.filter(p => p.id !== emperor && p.id !== rival && breakdowns[p.id].total === 0);
+  const abstainers = data.players.filter(p => !p.dropped && p.id !== emperor && p.id !== rival && breakdowns[p.id].total === 0);
   if (abstainers.length) {
     notes.push(`${joinNames(abstainers.map(p => p.name))} had no votes and did not take part.`);
   }
@@ -257,7 +259,7 @@ export function executeEmperorElection(data: GameData): void {
 
     // Award 1 VP to all who voted for the victor (the victor takes 0 VP)
     for (const p of data.players) {
-      if (p.id !== newEmperor && p.vote === 'rival' && breakdowns[p.id].total > 0) {
+      if (!p.dropped && p.id !== newEmperor && p.vote === 'rival' && breakdowns[p.id].total > 0) {
         p.victoryPoints += 1;
         data.log.push({
           round: data.round,
@@ -324,7 +326,7 @@ export function executeEmperorElection(data: GameData): void {
       timestamp: logTime()
     });
     for (const p of data.players) {
-      if (p.id !== emperor && p.vote === 'emperor' && breakdowns[p.id].total > 0) {
+      if (!p.dropped && p.id !== emperor && p.vote === 'emperor' && breakdowns[p.id].total > 0) {
         p.victoryPoints += 1;
         data.log.push({
           round: data.round,
@@ -416,7 +418,7 @@ function requestDethronedPlacement(data: GameData, oldEmperor: number, noble: Ar
   };
 }
 
-function finishElection(data: GameData): void {
+export function finishElection(data: GameData): void {
   data.pendingDecision = null;
   data.rivalPlayer = null;
   data.excommunicatedElectorate = null;

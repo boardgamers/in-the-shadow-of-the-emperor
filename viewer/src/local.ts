@@ -7,6 +7,7 @@ interface SetupCandidate {
   spaceType: 'elector' | 'aristocrat' | 'castle';
   spaceIndex: number;
 }
+import { SUPPORTED_LOCALES } from './i18n.js';
 import { viewer } from './viewer.js';
 
 const appRoot = document.querySelector<HTMLElement>('#app');
@@ -14,6 +15,7 @@ if (!appRoot) throw new Error('#app element not found');
 
 // Local dev top testing toolbar
 const toolbar = document.createElement('div');
+toolbar.className = 'itsote-local-toolbar';
 toolbar.style.cssText = `
   display: flex;
   align-items: center;
@@ -27,13 +29,37 @@ toolbar.style.cssText = `
   position: relative;
 `;
 
+const localeOptionsHtml = SUPPORTED_LOCALES
+  .map((code) => `<option value="${code}">${code}</option>`)
+  .join('');
+
 toolbar.innerHTML = `
-  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:1rem;width:100%;max-width:1600px;margin:0 auto;">
-    <div style="display:flex;align-items:center;gap:0.5rem">
-      <label for="seat-select"><strong>Seat Mode:</strong></label>
+  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.85rem;width:100%;max-width:1600px;margin:0 auto;">
+    <div style="display:flex;align-items:center;gap:0.4rem">
+      <label for="seat-select"><strong>Seat:</strong></label>
       <select id="seat-select" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;padding:4px 8px;border-radius:6px;">
         <option value="hotseat">🔄 Hotseat (Follow Current Turn)</option>
         <option value="spectator">👁️ Spectator</option>
+      </select>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:0.4rem">
+      <label for="theme-select"><strong>Theme:</strong></label>
+      <select id="theme-select" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;padding:4px 8px;border-radius:6px;">
+        <option value="dark" selected>🌙 Dark</option>
+        <option value="light">☀️ Light</option>
+      </select>
+    </div>
+
+    <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
+      <input id="colorblind-toggle" type="checkbox" />
+      <strong>Color-blind</strong>
+    </label>
+
+    <div style="display:flex;align-items:center;gap:0.4rem">
+      <label for="locale-select"><strong>Locale:</strong></label>
+      <select id="locale-select" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;padding:4px 8px;border-radius:6px;">
+        ${localeOptionsHtml}
       </select>
     </div>
 
@@ -94,6 +120,9 @@ gameMount.hidden = true;
 appRoot.append(setupScreen, toolbar, gameMount);
 
 const seatSelect = toolbar.querySelector<HTMLSelectElement>('#seat-select')!;
+const themeSelect = toolbar.querySelector<HTMLSelectElement>('#theme-select')!;
+const colorBlindToggle = toolbar.querySelector<HTMLInputElement>('#colorblind-toggle')!;
+const localeSelect = toolbar.querySelector<HTMLSelectElement>('#locale-select')!;
 const restartBtn = toolbar.querySelector<HTMLButtonElement>('#btn-restart')!;
 const nextActionBtn = toolbar.querySelector<HTMLButtonElement>('#btn-next-action')!;
 const launchPlayerCount = setupScreen.querySelector<HTMLSelectElement>('#launch-player-count')!;
@@ -282,6 +311,15 @@ nextActionBtn.addEventListener('click', () => {
 
 events.on('fetchState', sync);
 
+function syncLocalPreferences(): void {
+  const dark = themeSelect.value !== 'light';
+  events.emit('theme', { dark });
+  events.emit('preferences', {
+    locale: localeSelect.value,
+    colorBlind: colorBlindToggle.checked
+  });
+}
+
 events.on('move', (moveInput: Move) => {
   let playerToMove = getSeat();
   if (playerToMove === undefined) {
@@ -291,14 +329,22 @@ events.on('move', (moveInput: Move) => {
   if (playerToMove !== undefined && !botSeats.has(playerToMove)) {
     try {
       state = move(state, moveInput, playerToMove, hostContext());
+      events.emit('move:result', { move: moveInput, ok: true });
       sync();
     } catch (err: unknown) {
-      alert((err as Error).message);
+      events.emit('move:result', {
+        move: moveInput,
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
     }
   }
 });
 
 seatSelect.addEventListener('change', sync);
+themeSelect.addEventListener('change', syncLocalPreferences);
+colorBlindToggle.addEventListener('change', syncLocalPreferences);
+localeSelect.addEventListener('change', syncLocalPreferences);
 launchPlayerCount.addEventListener('change', refreshBotCountOptions);
 launchBotCount.addEventListener('change', refreshBotCountOptions);
 
@@ -331,6 +377,7 @@ launchButton.addEventListener('click', () => {
   toolbar.hidden = false;
   nextActionBtn.style.display = manualBotActions ? '' : 'none';
   gameMount.hidden = false;
+  syncLocalPreferences();
   sync();
 });
 

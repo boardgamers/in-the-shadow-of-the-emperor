@@ -20,6 +20,12 @@ export function executeDescendantsPhase(data: GameData): boolean {
   // If activePlayerIndex has processed all players, transition to Phase IV
   while (true) {
     const player = data.players[data.activePlayerIndex];
+    if (!player || player.dropped) {
+      if (advanceToNextDescendantPlayer(data)) {
+        return false; // All players done
+      }
+      continue;
+    }
     const cards = player.actionCardsInPlay;
 
     if (cards.length === 0) {
@@ -290,7 +296,7 @@ function findEligibleBaronsForMarriage(data: GameData, proposingPlayer: number):
     if (electorate.isClosed) continue;
     for (let i = 0; i < electorate.aristocratSpaces.length; i++) {
       const piece = electorate.aristocratSpaces[i];
-      if (piece && 'side' in piece && piece.side === 'baron' && piece.player !== proposingPlayer) {
+      if (piece && 'side' in piece && piece.side === 'baron' && piece.player !== proposingPlayer && !data.players[piece.player]?.dropped) {
         result.push({ electorate: electorate.id, spaceIndex: i });
       }
     }
@@ -298,22 +304,37 @@ function findEligibleBaronsForMarriage(data: GameData, proposingPlayer: number):
   return result;
 }
 
-function advanceToNextDescendantPlayer(data: GameData): boolean {
+export function advanceToNextDescendantPlayer(data: GameData): boolean {
   const numPlayers = data.players.length;
-  const nextIndex = (data.activePlayerIndex + 1) % numPlayers;
+  let nextIndex = (data.activePlayerIndex + 1) % numPlayers;
+  let checked = 0;
 
-  // If we have wrapped around back to the Emperor, Phase III is complete
-  if (nextIndex === data.emperorPlayer) {
-    // Phase III complete! Return action cards to supply
-    for (const p of data.players) {
-      p.actionCardsInPlay = [];
+  while (checked < numPlayers) {
+    // If we have wrapped around back to the Emperor, Phase III is complete
+    if (nextIndex === data.emperorPlayer) {
+      // Phase III complete! Return action cards to supply
+      for (const p of data.players) {
+        p.actionCardsInPlay = [];
+      }
+
+      data.phase = 'phase_4_actions';
+      data.activePlayerIndex = data.emperorPlayer;
+      return true; // Finished
     }
 
-    data.phase = 'phase_4_actions';
-    data.activePlayerIndex = data.emperorPlayer;
-    return true; // Finished
+    if (!data.players[nextIndex]?.dropped) {
+      data.activePlayerIndex = nextIndex;
+      return false; // Still more players
+    }
+
+    nextIndex = (nextIndex + 1) % numPlayers;
+    checked++;
   }
 
-  data.activePlayerIndex = nextIndex;
-  return false; // Still more players
+  for (const p of data.players) {
+    p.actionCardsInPlay = [];
+  }
+  data.phase = 'phase_4_actions';
+  data.activePlayerIndex = data.emperorPlayer;
+  return true;
 }

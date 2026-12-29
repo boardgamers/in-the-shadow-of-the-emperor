@@ -1,4 +1,6 @@
-import { PLAYER_HEX } from '../constants.js';
+import { getPlayerHex, renderPlayerSymbolHtml, type ViewerRenderContext } from '../appearance.js';
+import { getColorName } from '../constants.js';
+import { getLocale, localizeChronicleMessage, t } from '../i18n.js';
 import type { GameData } from '../types.js';
 
 const CARD_NAMES = [
@@ -28,16 +30,14 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Card names are styled only where the engine refers to a card: "used Doctor",
-// "took the Rival card", "+1 from the Pope card", "from Church Influence".
-// Plain uses of the same words ("Rival Ruby 3 votes", "moved a knight") stay as text.
 const CARD_PATTERN = new RegExp(
   `\\b(used (?:the )?|took the |the |from )(${CARD_NAMES.map(name => escapeRegex(escapeHtml(name))).join('|')})\\b`,
   'g'
 );
 
 export function formatLogMessage(message: string): string {
-  return escapeHtml(message).replace(
+  const localized = localizeChronicleMessage(message);
+  return escapeHtml(localized).replace(
     CARD_PATTERN,
     (_match, prefix: string, cardName: string) => `${prefix}<b class="log-action-card"><i>${cardName}</i></b>`
   );
@@ -51,36 +51,38 @@ export class LogComponent {
     this.container = container;
   }
 
-  public render(data: GameData): void {
+  public render(data: GameData, ctx: ViewerRenderContext): void {
     const logs = data.log || [];
     const reversedLogs = [...logs].reverse();
+    const locale = getLocale();
 
     this.container.innerHTML = `
       <div class="log-panel ${this.isCollapsed ? 'collapsed' : ''}">
         <div class="log-header">
           <div class="log-title">
-            <span class="log-icon">📜</span>
-            <span>Imperial Chronicle (${logs.length} entries)</span>
+            <span class="log-icon" aria-hidden="true">📜</span>
+            <span>${escapeHtml(t('log.title', { count: logs.length }))}</span>
           </div>
-          <button id="btn-toggle-log" class="btn-icon">
-            ${this.isCollapsed ? '▲ Expand' : '▼ Collapse'}
+          <button type="button" id="btn-toggle-log" class="btn-icon">
+            ${escapeHtml(this.isCollapsed ? t('log.expand') : t('log.collapse'))}
           </button>
         </div>
 
         <div class="log-content" style="${this.isCollapsed ? 'display: none;' : ''}">
           ${
             reversedLogs.length === 0
-              ? '<div class="log-empty">The chronicle is yet unwritten...</div>'
+              ? `<div class="log-empty">${escapeHtml(t('log.empty'))}</div>`
               : reversedLogs
                   .map((item) => {
                     const p = item.player !== undefined ? data.players[item.player] : null;
                     const message = item.message;
+                    const pHex = p ? getPlayerHex(data, p.id, ctx.bgs) : '';
                     const colorDot = p
-                      ? `<span class="log-player-dot" style="background: ${PLAYER_HEX[p.color]};" title="Player ${p.id + 1} (${p.color})"></span>`
+                      ? `<span class="log-player-dot" style="background: ${pHex};" title="${escapeHtml(`${p.name} (${getColorName(p.color)})`)}"></span>${renderPlayerSymbolHtml(p.id, pHex, ctx.colorBlind, ctx.bgs)}`
                       : '';
                     // Entries logged without a BGS clock (timestamp 0) show no time.
                     const time = item.timestamp
-                      ? new Date(item.timestamp).toLocaleTimeString([], {
+                      ? new Date(item.timestamp).toLocaleTimeString(locale, {
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit'
@@ -91,8 +93,8 @@ export class LogComponent {
 
                     return `
                     <div class="log-entry${item.kind === 'header' ? ' log-entry-header' : ''}">
-                      <span class="log-time">${time}</span>
-                      <span class="log-round-badge">R${item.round}P${phaseNumber}</span>
+                      <span class="log-time">${escapeHtml(time)}</span>
+                      <span class="log-round-badge">${escapeHtml(t('log.roundPhaseBadge', { round: item.round, phase: phaseNumber }))}</span>
                       ${colorDot}
                       <span class="log-msg">${formatLogMessage(message)}</span>
                     </div>
@@ -106,7 +108,7 @@ export class LogComponent {
 
     this.container.querySelector('#btn-toggle-log')?.addEventListener('click', () => {
       this.isCollapsed = !this.isCollapsed;
-      this.render(data);
+      this.render(data, ctx);
     });
   }
 }

@@ -1,23 +1,26 @@
 /**
  * Main BGS Engine Contract for In the Shadow of the Emperor
- * 
+ *
  * This is the entry point that Boardgamers.space calls.
  * All named exports here form the engine API.
  */
 
-import { ELECTORATES, PLAYER_COLORS, ACTION_CARDS } from './constants.js';
+import { ELECTORATES, PLAYER_COLORS, PLAYER_COLOR_HEX, ACTION_CARDS } from './constants.js';
 import { initializeGame } from './setup.js';
 import { executeIncomePhase } from './phases/income.js';
-import { executeAgingPhase } from './phases/aging.js';
-import { handleEmperorSuccessionMove } from './phases/aging.js';
-import { executeDescendantsPhase, handleDescendantMove } from './phases/descendants.js';
-import { handleActionMove, startActionPhase } from './phases/actions.js';
+import { executeAgingPhase, handleEmperorSuccessionMove } from './phases/aging.js';
+import { advanceToNextDescendantPlayer, executeDescendantsPhase, handleDescendantMove } from './phases/descendants.js';
+import { advanceToNextActionPlayer, handleActionMove, startActionPhase } from './phases/actions.js';
 import { executeNewElectorsPhase, getEligibleElectorChoices, logDisplacedElector, placeGrayEminence, relocateDisplacedElector, selectNewElector } from './phases/electors.js';
-import { executeEmperorElection, getPendingVoters, handleElectionMove, isElectionNeeded } from './phases/emperor-election.js';
+import { executeEmperorElection, finishElection, getPendingVoters, handleElectionMove, isElectionNeeded } from './phases/emperor-election.js';
 import { executeEmperorAction, handleEmperorActionMove } from './phases/emperor-action.js';
 import { executeEndOfRound } from './phases/end-of-round.js';
-import type { Aristocrat, GameData, Move, GamePhase, ElectorateId } from './types.js';
+import { gainThalers } from './thalers.js';
+import { chooseBotMove, moveAI } from './bot.js';
+import type { Aristocrat, GameData, Move, GamePhase, ElectorateId, HistoryEntry, InitMeta } from './types.js';
 import { addLog, describeNoble, joinNames, logPhaseStart, noEligibleElectorReason, logTime, withClock, type ClockContext } from './log.js';
+
+export { chooseBotMove, moveAI };
 
 // ==========================================
 // Required BGS Engine Exports
@@ -34,13 +37,30 @@ export function init(
   creator?: number,
   context?: ClockContext
 ): GameData {
-  return withClock(context, () => initGame(players, options, seed));
+  return withClock(context, () => initGame(players, expansions, options, seed, creator, context));
 }
 
-function initGame(players: number, options: Record<string, unknown>, seed: string): GameData {
-  const data = initializeGame(players, options, seed);
+function initGame(
+  players: number,
+  expansions: string[],
+  options: Record<string, unknown>,
+  seed: string,
+  creator?: number,
+  context?: ClockContext
+): GameData {
+  const safeOptions = options ?? {};
+  const data = initializeGame(players, safeOptions, seed);
+  data.initMeta = {
+    players,
+    expansions: [...(expansions ?? [])],
+    options: JSON.parse(JSON.stringify(safeOptions)) as Record<string, unknown>,
+    seed,
+    ...(creator !== undefined ? { creator } : {}),
+    ...(typeof context?.now === 'number' && Number.isFinite(context.now) ? { now: context.now } : {})
+  };
+  data.history = [];
 
-  if (options.setupMode === 'manual') {
+  if (safeOptions.setupMode === 'manual') {
     data.phase = 'manual_setup';
     data.setupStep = -1;
     data.setupTurn = 0;
@@ -52,10 +72,10 @@ function initGame(players: number, options: Record<string, unknown>, seed: strin
     data.log.push({ round: 1, phase: 'manual_setup', player: emperor.id, message: `Manual setup begins. ${emperor.name} placed a 45-year-old Baron on the throne.`, timestamp: logTime() });
     return data;
   }
-  
+
   // Place starting pieces for each player
   placeStartingPieces(data);
-  
+
   // The preparation represents phases I to III of the first round.
   // Thus, the first round begins directly with Phase IV: Actions!
   data.phase = 'phase_4_actions';
@@ -66,10 +86,10 @@ function initGame(players: number, options: Record<string, unknown>, seed: strin
     kind: 'header',
     timestamp: logTime()
   });
-  
+
   // Initialize Phase IV for active player
   advanceAutomaticPhases(data);
-  
+
   return data;
 }
 
@@ -78,6 +98,36 @@ function initGame(players: number, options: Record<string, unknown>, seed: strin
  */
 export function move(data: GameData, playerMove: Move, player: number, context?: ClockContext): GameData {
   return withClock(context, () => applyMove(data, playerMove, player));
+}
+
+function buildHistorySummary(
+  data: GameData,
+  logStart: number,
+  player: number,
+  fallback: string,
+  playerMove?: Move
+): string {
+  if (
+    playerMove?.type === 'cast_vote' &&
+    data.phase === 'phase_6_elect_emperor' &&
+    data.pendingDecision?.type === 'secret_vote'
+  ) {
+    return `${data.players[player]?.name ?? `Player ${player}`} cast a secret ballot`;
+  }
+
+  const newEntries = data.log
+    .slice(logStart)
+    .filter(entry => !entry.secretFor && entry.kind !== 'header');
+  if (newEntries.length > 0) {
+    return newEntries.map(entry => entry.message).join(' ');
+  }
+
+  const anyEntries = data.log.slice(logStart).filter(entry => !entry.secretFor);
+  if (anyEntries.length > 0) {
+    return anyEntries.map(entry => entry.message).join(' ');
+  }
+
+  return fallback;
 }
 
 function applyMove(data: GameData, playerMove: Move, player: number): GameData {
@@ -90,6 +140,11 @@ function applyMove(data: GameData, playerMove: Move, player: number): GameData {
   if (!activePlayers.includes(player)) {
     throw new Error(`It is not player ${player}'s turn. Active: [${activePlayers}]`);
   }
+
+  const roundBefore = data.round;
+  const phaseBefore = data.phase;
+  const logStart = data.log.length;
+  const moveSnapshot = JSON.parse(JSON.stringify(playerMove)) as Move;
 
   // Succession can be chosen while the game is paused in any phase.
   if (data.pendingDecision?.type === 'emperor_succession_choice') {
@@ -131,14 +186,42 @@ function applyMove(data: GameData, playerMove: Move, player: number): GameData {
   // After each move, try to advance automatic phases
   advanceAutomaticPhases(data);
 
+  if (!Array.isArray(data.history)) {
+    data.history = [];
+  }
+  const now = logTime();
+  const summary = buildHistorySummary(
+    data,
+    logStart,
+    player,
+    `${data.players[player]?.name ?? `Player ${player}`}: ${playerMove.type}`,
+    moveSnapshot
+  );
+  data.history.push({
+    kind: 'move',
+    player,
+    move: moveSnapshot,
+    round: roundBefore,
+    phase: phaseBefore,
+    summary,
+    ...(now !== 0 ? { now } : {})
+  });
+
   return data;
+}
+
+/**
+ * Returns whether the game was cancelled (e.g. early drop or <2 active players).
+ */
+export function cancelled(data: GameData): boolean {
+  return Boolean(data.cancelled);
 }
 
 /**
  * Returns whether the game has ended.
  */
 export function ended(data: GameData): boolean {
-  return data.phase === 'game_ended';
+  return data.phase === 'game_ended' || Boolean(data.cancelled);
 }
 
 /**
@@ -152,7 +235,7 @@ export function scores(data: GameData): number[] {
  * Returns the current active player(s).
  */
 export function currentPlayer(data: GameData): number | number[] | undefined {
-  if (data.phase === 'game_ended') return undefined;
+  if (ended(data)) return undefined;
 
   // If there's a pending decision, those players are active
   if (data.pendingDecision) {
@@ -245,6 +328,17 @@ function handleManualSetupMove(data: GameData, playerMove: Move, player: number)
   data.activePlayerIndex = order[nextTurn];
 }
 
+function nextActivePlayerClockwise(data: GameData, fromPlayer: number): number {
+  const numPlayers = data.players.length;
+  for (let offset = 1; offset <= numPlayers; offset++) {
+    const candidate = (fromPlayer + offset) % numPlayers;
+    if (!data.players[candidate]?.dropped) {
+      return candidate;
+    }
+  }
+  return (fromPlayer + 1) % numPlayers;
+}
+
 /**
  * Handle a dropped player (quit or timeout).
  */
@@ -253,27 +347,44 @@ export function dropPlayer(data: GameData, player: number, context?: ClockContex
 }
 
 function applyDropPlayer(data: GameData, player: number): GameData {
+  const pState = data.players[player];
+  if (!pState) return data;
+
+  // Idempotent: no-op if the game has already ended or this player already dropped
+  if (ended(data) || pState.dropped) {
+    return data;
+  }
+
+  const roundBefore = data.round;
+  const phaseBefore = data.phase;
+  const logStart = data.log.length;
+
+  pState.dropped = true;
+  pState.hasPassedActionPhase = true;
+  pState.actionCardsInPlay = [];
+  pState.actionCardsUsedThisRound = [];
+  pState.vote = null;
+
   // Remove all the player's pieces from the board
   for (const electorate of Object.values(data.electorates)) {
-    // Remove from elector slot
     if (electorate.elector && electorate.elector.player === player) {
       electorate.elector = null;
     }
-    // Remove from aristocrat spaces
+    if (electorate.grayEminence && electorate.grayEminence.player === player) {
+      electorate.grayEminence = null;
+    }
     for (let i = 0; i < electorate.aristocratSpaces.length; i++) {
       const piece = electorate.aristocratSpaces[i];
       if (piece && ('player' in piece) && piece.player === player) {
         electorate.aristocratSpaces[i] = null;
       }
     }
-    // Remove from castle spaces
     for (let i = 0; i < electorate.castleSpaces.length; i++) {
       const knight = electorate.castleSpaces[i];
       if (knight && knight.player === player) {
         electorate.castleSpaces[i] = null;
       }
     }
-    // Remove cities
     for (let i = 0; i < electorate.citySpaces.length; i++) {
       const city = electorate.citySpaces[i];
       if (city && city.player === player) {
@@ -287,66 +398,238 @@ function applyDropPlayer(data: GameData, player: number): GameData {
     data.emperorNoble = null;
   }
 
-  // If this player was the emperor, transfer to next player
+  const remainingActive = data.players.filter(p => !p.dropped);
+
+  // If this player was the emperor, transfer to the next non-dropped player clockwise
   if (data.emperorPlayer === player) {
-    data.emperorPlayer = (player + 1) % data.players.length;
+    data.emperorPlayer = nextActivePlayerClockwise(data, player);
   }
 
-  // If this player had a pending decision, skip it
-  if (data.pendingDecision && data.pendingDecision.activePlayers.includes(player)) {
-    data.pendingDecision.activePlayers = data.pendingDecision.activePlayers.filter(p => p !== player);
-    if (data.pendingDecision.activePlayers.length === 0) {
-      data.pendingDecision = null;
+  // Early-drop or insufficient-players cancellation
+  if (phaseBefore === 'manual_setup' || roundBefore <= 1 || remainingActive.length < 2) {
+    data.cancelled = true;
+    data.phase = 'game_ended';
+    data.pendingDecision = null;
+    const reason = remainingActive.length < 2
+      ? 'fewer than 2 active players remain'
+      : 'a player dropped during setup or Round 1';
+    data.log.push({
+      round: roundBefore,
+      phase: 'game_ended',
+      player,
+      message: `${pState.name} dropped from the game. Game cancelled because ${reason}.`,
+      timestamp: logTime()
+    });
+    if (!Array.isArray(data.history)) {
+      data.history = [];
     }
+    const now = logTime();
+    data.history.push({
+      kind: 'drop',
+      player,
+      round: roundBefore,
+      phase: phaseBefore,
+      summary: buildHistorySummary(data, logStart, player, `${pState.name} dropped from the game (cancelled).`),
+      ...(now !== 0 ? { now } : {})
+    });
+    return data;
   }
 
-  // Mark player as having passed in action phase
-  data.players[player].hasPassedActionPhase = true;
-
+  // Late drop (round >= 2 with >= 2 remaining active players)
   data.log.push({
     round: data.round,
     phase: data.phase,
     player,
-    message: `${data.players[player].name} dropped from the game.`,
+    message: `${pState.name} dropped from the game.`,
     timestamp: logTime()
   });
 
+  // If the Rival challenger dropped, cancel the challenge cleanly
+  if (data.rivalPlayer === player) {
+    data.rivalPlayer = null;
+    if (data.phase === 'phase_6_elect_emperor') {
+      finishElection(data);
+    }
+  }
+
+  // Resolve or clear any pendingDecision involving the dropped player so the game never stalls
+  if (data.pendingDecision) {
+    const decision = data.pendingDecision;
+    const isActive = decision.activePlayers.includes(player);
+
+    if (decision.type === 'marriage_offer') {
+      const step = decision.data?.step;
+      const proposingPlayer = decision.data?.proposingPlayer as number | undefined;
+      if (step === 'respond' && isActive && proposingPlayer !== undefined && !data.players[proposingPlayer]?.dropped) {
+        // Respondent dropped: auto-decline so proposing player gets +1 thaler
+        gainThalers(data.players[proposingPlayer], 1);
+        data.log.push({
+          round: data.round,
+          phase: 'phase_3_descendants',
+          player,
+          message: `${pState.name} dropped before responding; ${data.players[proposingPlayer].name}'s Daughter enters a convent (+1 thaler).`,
+          timestamp: logTime()
+        });
+        data.pendingDecision = null;
+        advanceToNextDescendantPlayer(data);
+      } else if (isActive || proposingPlayer === player) {
+        data.pendingDecision = null;
+        advanceToNextDescendantPlayer(data);
+      }
+    } else if (decision.type === 'place_son' && isActive) {
+      data.pendingDecision = null;
+      advanceToNextDescendantPlayer(data);
+    } else if (decision.type === 'emperor_city_choice' && isActive) {
+      data.pendingDecision = null;
+      data.phase = 'phase_8_end_of_round';
+    } else if (decision.type === 'tie_break') {
+      const tiedPlayers = (decision.data?.tiedPlayers as number[] | undefined) ?? [];
+      if (isActive || tiedPlayers.includes(player)) {
+        // Re-tally this electorate in executeNewElectorsPhase without the dropped player's pieces
+        data.pendingDecision = null;
+      }
+    } else if (decision.type === 'elector_choice' || decision.type === 'place_vacated_elector' || decision.type === 'gray_eminence_choice') {
+      if (isActive) {
+        data.pendingDecision = null;
+      }
+    } else if (decision.type === 'election_card_choice') {
+      const choices = (decision.data?.choices as { cardId: 'church_influence' | 'excommunication'; owner: number; electorateIds: ElectorateId[] }[] | undefined) ?? [];
+      const currentIndex = (decision.data?.index as number | undefined) ?? 0;
+      const chosenElectorates = (decision.data?.chosenElectorates as ElectorateId[] | undefined) ?? [];
+      if (isActive) {
+        let nextIndex = currentIndex + 1;
+        let foundNext = false;
+        while (nextIndex < choices.length) {
+          const nextChoice = choices[nextIndex];
+          const available = nextChoice.electorateIds.filter(id => !chosenElectorates.includes(id));
+          if (!data.players[nextChoice.owner]?.dropped && available.length > 0) {
+            decision.data = { ...decision.data, index: nextIndex, chosenElectorates };
+            decision.activePlayers = [nextChoice.owner];
+            foundNext = true;
+            break;
+          }
+          nextIndex++;
+        }
+        if (!foundNext) {
+          data.pendingDecision = null;
+        }
+      }
+    } else if (decision.type === 'emperor_noble_choice') {
+      if (isActive) {
+        const dethronedNoble = decision.data?.dethronedNoble as Aristocrat | undefined;
+        const dethronedPlayer = decision.data?.dethronedPlayer as number | undefined;
+        if (dethronedNoble && dethronedPlayer !== undefined && !data.players[dethronedPlayer]?.dropped) {
+          data.pendingDecision = {
+            type: 'dethroned_emperor_choice',
+            activePlayers: [dethronedPlayer],
+            data: { noble: dethronedNoble }
+          };
+        } else {
+          finishElection(data);
+        }
+      } else if (decision.data?.dethronedPlayer === player) {
+        delete decision.data.dethronedNoble;
+        delete decision.data.dethronedPlayer;
+      }
+    } else if (decision.type === 'dethroned_emperor_choice' && isActive) {
+      finishElection(data);
+    } else if (decision.type === 'emperor_succession_choice' && isActive) {
+      data.pendingDecision = null;
+    } else if (isActive) {
+      decision.activePlayers = decision.activePlayers.filter(p => p !== player);
+      if (decision.activePlayers.length === 0) {
+        data.pendingDecision = null;
+      }
+    }
+  }
+
+  // Advance turn if the dropped player was the active player
+  if (data.phase === 'phase_4_actions' && data.activePlayerIndex === player) {
+    advanceToNextActionPlayer(data);
+  } else if (data.phase === 'phase_3_descendants' && data.activePlayerIndex === player && !data.pendingDecision) {
+    advanceToNextDescendantPlayer(data);
+  }
+
   // Try to advance if the game was waiting on this player
   advanceAutomaticPhases(data);
+
+  if (!Array.isArray(data.history)) {
+    data.history = [];
+  }
+  const now = logTime();
+  data.history.push({
+    kind: 'drop',
+    player,
+    round: roundBefore,
+    phase: phaseBefore,
+    summary: buildHistorySummary(data, logStart, player, `${pState.name} dropped from the game.`),
+    ...(now !== 0 ? { now } : {})
+  });
 
   return data;
 }
 
 /**
- * Returns the length of the game log.
+ * Returns the length of the game history (move/drop count) for replay and BGS log indexing.
+ * Falls back to raw log length only on legacy fixtures without `history`.
  */
 export function logLength(data: GameData): number {
+  if (Array.isArray(data.history)) {
+    return data.history.length;
+  }
   return data.log.length;
 }
 
 /**
  * Returns a log slice for a player's viewer.
+ * `end` is inclusive per the BGS Engine API.
  */
 export function logSlice(
   data: GameData,
   options?: { player?: number; start?: number; end?: number }
-): unknown {
-  const start = options?.start ?? 0;
-  const end = options?.end ?? data.log.length;
+): { log: { player?: number; text: string }[] } {
   const playerIdx = options?.player;
 
-  let entries = data.log.slice(start, end);
+  if (Array.isArray(data.history)) {
+    const history = data.history;
+    const start = Math.max(0, options?.start ?? 0);
+    const end = options?.end !== undefined
+      ? Math.min(history.length, options.end + 1)
+      : history.length;
 
-  // Filter out secret entries not meant for this player
+    const slice = history.slice(start, end);
+    return {
+      log: slice.map(entry => {
+        let text = entry.summary;
+        if (
+          data.phase === 'phase_6_elect_emperor' &&
+          entry.kind === 'move' &&
+          entry.move.type === 'cast_vote' &&
+          entry.round === data.round &&
+          (playerIdx === undefined || entry.player !== playerIdx)
+        ) {
+          const pName = data.players[entry.player]?.name ?? `Player ${entry.player}`;
+          text = `${pName} cast a secret ballot`;
+        }
+        return { player: entry.player, text };
+      })
+    };
+  }
+
+  // Legacy fixture fallback
+  const start = Math.max(0, options?.start ?? 0);
+  const end = options?.end !== undefined
+    ? Math.min(data.log.length, options.end + 1)
+    : data.log.length;
+  let entries = data.log.slice(start, end);
   if (playerIdx !== undefined) {
     entries = entries.filter(entry => {
       if (!entry.secretFor) return true;
       return !entry.secretFor.includes(playerIdx);
     });
   }
-
   return {
-    log: entries,
+    log: entries.map(entry => ({ player: entry.player, text: entry.message }))
   };
 }
 
@@ -362,9 +645,50 @@ export function round(data: GameData): number {
 }
 
 /**
+ * Updates a player's display metadata (e.g. username) and persists it for replay.
+ */
+export function setPlayerMetaData(
+  data: GameData,
+  player: number,
+  metaData: { name?: string }
+): GameData {
+  const target = data.players[player];
+  if (!target) return data;
+  const newName = typeof metaData?.name === 'string' ? metaData.name.trim() : '';
+  if (!newName) return data;
+
+  const oldName = target.name;
+  target.name = newName;
+
+  if (data.initMeta) {
+    data.initMeta.playerNames = {
+      ...(data.initMeta.playerNames ?? {}),
+      [player]: newName
+    };
+  }
+
+  if ((!data.history || data.history.length === 0) && oldName !== newName) {
+    for (const entry of data.log) {
+      if (entry.phase === 'setup' || entry.phase === 'manual_setup') {
+        entry.message = entry.message.split(oldName).join(newName);
+      }
+    }
+  }
+
+  return data;
+}
+
+/**
+ * Returns hex colors for each seat in seat order.
+ */
+export function playerColors(data: GameData): string[] {
+  return data.players.map(p => PLAYER_COLOR_HEX[p.color]);
+}
+
+/**
  * Strip secret information before sending to a player's viewer.
  */
-export function stripSecret(data: GameData, player?: number): unknown {
+export function stripSecret(data: GameData, player?: number): GameData {
   // Deep clone to avoid mutating
   const clone = JSON.parse(JSON.stringify(data)) as GameData;
 
@@ -375,9 +699,199 @@ export function stripSecret(data: GameData, player?: number): unknown {
         p.vote = null;
       }
     }
+    if (Array.isArray(clone.history)) {
+      for (const entry of clone.history) {
+        if (
+          entry.kind === 'move' &&
+          entry.move.type === 'cast_vote' &&
+          entry.round === clone.round &&
+          (player === undefined || entry.player !== player)
+        ) {
+          const pName = clone.players[entry.player]?.name ?? `Player ${entry.player}`;
+          entry.move = { type: 'cast_vote', vote: 'hidden' as unknown as 'emperor' };
+          entry.secret = true;
+          entry.summary = `${pName} cast a secret ballot`;
+        }
+      }
+    }
   }
 
   return clone;
+}
+
+/**
+ * Replays a game deterministically from initMeta (or scenarioBase) up to `options.to` history entries.
+ */
+export function replay(data: GameData, options?: { to?: number }): GameData {
+  const history = Array.isArray(data.history) ? data.history : [];
+  const targetTo = options?.to === undefined
+    ? history.length
+    : Math.max(0, Math.min(history.length, Math.floor(options.to)));
+
+  let state: GameData;
+  if (data.scenarioBase) {
+    state = JSON.parse(JSON.stringify(data.scenarioBase)) as GameData;
+    state.history = [];
+    state.scenarioBase = JSON.parse(JSON.stringify(data.scenarioBase)) as GameData;
+  } else {
+    const meta = data.initMeta;
+    if (!meta) {
+      throw new Error('Cannot replay game state without initMeta.');
+    }
+    state = init(
+      meta.players,
+      meta.expansions,
+      meta.options,
+      meta.seed,
+      meta.creator,
+      meta.now !== undefined ? { now: meta.now } : undefined
+    );
+    if (meta.playerNames) {
+      for (const [seatStr, name] of Object.entries(meta.playerNames)) {
+        const seat = Number(seatStr);
+        if (Number.isInteger(seat) && name) {
+          setPlayerMetaData(state, seat, { name });
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < targetTo; i++) {
+    const entry = history[i];
+    const ctx = entry.now !== undefined ? { now: entry.now } : undefined;
+    if (entry.kind === 'drop') {
+      state = dropPlayer(state, entry.player, ctx);
+    } else {
+      if (
+        entry.move.type === 'cast_vote' &&
+        (entry.move.vote as string) === 'hidden'
+      ) {
+        break;
+      }
+      state = move(state, entry.move, entry.player, ctx);
+    }
+  }
+
+  return state;
+}
+
+/**
+ * Whether BGS may launch Analysis Mode from this game state.
+ * Enabled for active and normally completed games; disabled on cancelled games.
+ */
+export function canLaunchAnalysisMode(data: GameData): boolean {
+  return !cancelled(data);
+}
+
+/**
+ * Creates an analysis sandbox position at move index `options.to`.
+ */
+export function createAnalysis(
+  data: GameData,
+  options: { to: number; sourceEnded: boolean }
+): GameData {
+  if (cancelled(data)) {
+    throw new Error('Analysis is disabled on cancelled games.');
+  }
+  const pos = replay(data, { to: options.to });
+  for (const p of pos.players) {
+    if (p.dropped) {
+      p.dropped = false;
+    }
+  }
+  return pos;
+}
+
+/**
+ * Creates a privacy-safe standalone analysis scenario from an active game state.
+ * Strips all information hidden from `options.player` (or all secret info for a spectator),
+ * replaces the seed with `options.seed`, and anchors the scenario as a fresh manual sandbox.
+ */
+export function createAnalysisScenario(
+  data: GameData,
+  options: { player?: number; seed: string }
+): GameData {
+  if (cancelled(data)) {
+    throw new Error('Analysis is disabled on cancelled games.');
+  }
+
+  const scenario = JSON.parse(JSON.stringify(data)) as GameData;
+  delete scenario.scenarioBase;
+
+  // Never preserve the live game's seed
+  scenario.seed = options.seed;
+  if (scenario.initMeta) {
+    scenario.initMeta.seed = options.seed;
+  }
+
+  // Filter any secret log entries not visible to options.player
+  scenario.log = scenario.log.filter(entry => {
+    if (!entry.secretFor) return true;
+    if (options.player === undefined) return false;
+    return !entry.secretFor.includes(options.player);
+  });
+
+  // Strip unrevealed secret votes during Phase VI and restore manual voting for unrevealed voters
+  if (scenario.phase === 'phase_6_elect_emperor') {
+    const votesStillSecret =
+      scenario.pendingDecision?.type === 'secret_vote' ||
+      scenario.pendingDecision?.type === 'election_card_choice';
+
+    const clearedVoters = new Set<number>();
+    for (const p of scenario.players) {
+      const isCandidate = p.id === scenario.emperorPlayer || p.id === scenario.rivalPlayer;
+      if (!isCandidate && (options.player === undefined || p.id !== options.player)) {
+        if (votesStillSecret) {
+          clearedVoters.add(p.id);
+        }
+        p.vote = null;
+      }
+    }
+
+    if (votesStillSecret) {
+      // Remove other players' current-round "cast a secret ballot" log entries
+      scenario.log = scenario.log.filter(entry => {
+        if (
+          entry.round === scenario.round &&
+          entry.phase === 'phase_6_elect_emperor' &&
+          entry.player !== undefined &&
+          clearedVoters.has(entry.player) &&
+          entry.message.includes('cast a secret ballot')
+        ) {
+          return false;
+        }
+        return true;
+      });
+    }
+
+    // Clear dropped flags before computing pending voters so every seat is manually playable
+    for (const p of scenario.players) {
+      if (p.dropped) {
+        p.dropped = false;
+      }
+    }
+
+    if (scenario.pendingDecision?.type === 'secret_vote') {
+      const pendingVoters = getPendingVoters(scenario);
+      scenario.pendingDecision = {
+        type: 'secret_vote',
+        activePlayers: pendingVoters
+      };
+    }
+  } else {
+    for (const p of scenario.players) {
+      if (p.dropped) {
+        p.dropped = false;
+      }
+    }
+  }
+
+  // Standalone sandbox: start fresh history from this scenario snapshot
+  scenario.history = [];
+  const baseSnapshot = JSON.parse(JSON.stringify(scenario)) as GameData;
+  scenario.scenarioBase = baseSnapshot;
+
+  return scenario;
 }
 
 // ==========================================
@@ -538,7 +1052,7 @@ function advanceAutomaticPhases(data: GameData): void {
   while (iterations < MAX_ITERATIONS) {
     iterations++;
 
-    if (data.phase === 'game_ended') return;
+    if (ended(data)) return;
     if (data.pendingDecision) return; // Waiting for player input
 
     switch (data.phase) {
@@ -564,8 +1078,8 @@ function advanceAutomaticPhases(data: GameData): void {
       }
 
       case 'phase_4_actions': {
-        // Check if all players have passed
-        const allPassed = data.players.every(p => p.hasPassedActionPhase);
+        // Check if all players have passed or dropped
+        const allPassed = data.players.every(p => p.hasPassedActionPhase || p.dropped);
         if (allPassed) {
           data.phase = 'phase_5_new_electors';
           continue;
@@ -621,6 +1135,10 @@ function advanceAutomaticPhases(data: GameData): void {
         continue;
 
       case 'phase_6_elect_emperor': {
+        if (!isElectionNeeded(data)) {
+          finishElection(data);
+          continue;
+        }
         const pendingVoters = getPendingVoters(data);
 
         if (pendingVoters.length > 0) {
@@ -657,7 +1175,7 @@ function advanceAutomaticPhases(data: GameData): void {
 function prepareElectionCardChoices(data: GameData): boolean {
   const playedCards: { cardId: 'church_influence' | 'excommunication'; owner: number }[] = [];
   for (const cardId of ['church_influence', 'excommunication'] as const) {
-    const owner = data.players.find(player => player.actionCardsUsedThisRound.includes(cardId));
+    const owner = data.players.find(player => !player.dropped && player.actionCardsUsedThisRound.includes(cardId));
     if (owner) playedCards.push({ cardId, owner: owner.id });
   }
 
@@ -922,4 +1440,6 @@ function getElectorPlayers(data: GameData): number[] {
 }
 
 // Re-export types for convenience
-export type { GameData, Move, GamePhase } from './types.js';
+export type { GameData, Move, GamePhase, HistoryEntry, InitMeta } from './types.js';
+export type { SpaceSelectionTarget } from './targets.js';
+export { getValidTargetsForMode } from './targets.js';

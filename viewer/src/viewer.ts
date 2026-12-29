@@ -1,25 +1,54 @@
+import './asset-url.js';
+import type { PlayerAppearance } from '@boardgamers/protocol';
 import { registerViewer } from '@boardgamers/protocol/viewer';
-import { canEnterSpace } from '../../engine/src/pushing.js';
-import { BoardRenderer, type BoardTargetCallback, type SpaceSelectionTarget } from './board.js';
+import { logLength, replay } from '../../engine/src/index.js';
+import { getValidTargetsForMode, type SpaceSelectionTarget } from '../../engine/src/targets.js';
+import type { ViewerRenderContext } from './appearance.js';
+import { BoardRenderer, type BoardTargetCallback } from './board.js';
 import { ActionsComponent } from './components/actions.js';
 import { DialogsComponent } from './components/dialogs.js';
 import { HeaderComponent } from './components/header.js';
 import { LogComponent } from './components/log.js';
 import { PlayersComponent } from './components/players.js';
-import { ELECTORATE_SHORT_NAMES } from './constants.js';
+import { getElectorateShortName } from './constants.js';
+import { applyLocaleAttributes, setLocale, t } from './i18n.js';
+import type { MessageKey } from './locales/en.js';
 import { getElectorateRegions } from './regions.js';
-import type { Aristocrat, ElectorateId, GameData, Knight, Move } from './types.js';
+import type { Aristocrat, ElectorateId, GameData, Move } from './types.js';
 import './styles.css';
+
+export { getValidTargetsForMode };
 
 // Delay between visible token updates during Phase II aging.
 const AGING_TOKEN_REFRESH_DELAY_MS = 500;
+const TOAST_AUTO_DISMISS_MS = 6000;
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]!);
+}
 
 export const viewer = registerViewer<GameData, Move>(
   'inTheShadowOfTheEmperor',
-  ({ target, move: sendMove }) => {
+  ({ target, move: sendMove, setReplayInfo, openChat, openPlayer, hoverPlayer, leavePlayer }) => {
     // Top-level DOM structure
     const appEl = document.createElement('div');
     appEl.className = 'itsote-app';
+    appEl.dataset.theme = 'dark';
+    appEl.dataset.colorBlind = 'false';
+    applyLocaleAttributes(appEl);
+
+    // Inline non-blocking error toast
+    const toastEl = document.createElement('div');
+    toastEl.className = 'itsote-toast';
+    toastEl.setAttribute('role', 'alert');
+    toastEl.setAttribute('aria-live', 'assertive');
+    toastEl.style.display = 'none';
 
     // Action guidance panel, shown when an action needs a board target
     const bannerEl = document.createElement('div');
@@ -64,42 +93,116 @@ export const viewer = registerViewer<GameData, Move>(
     overlayEl.className = 'modal-overlay';
     overlayEl.style.display = 'none';
 
-    appEl.append(headerEl, mainEl, overlayEl);
+    appEl.append(headerEl, toastEl, mainEl, overlayEl);
     target.appendChild(appEl);
 
     // State & Component Instances
     let currentState: GameData | undefined;
-    let receivedState: GameData | undefined;
+    let liveState: GameData | undefined;
     let agingAnimationId = 0;
     let currentSeat: number | undefined;
     let pendingBoardTargetCallback: BoardTargetCallback | null = null;
 
+    // Protocol appearance & replay state
+    let avatars: string[] = [];
+    let colorBlind = false;
+    let bgsAppearance: PlayerAppearance | undefined;
+    let platformChat = false;
+    let analysisMode = false;
+    let replayActive = false;
+    let replayIndex = 0;
+    let toastTimer: number | undefined;
+
+    function buildRenderContext(): ViewerRenderContext {
+      return {
+        activeSeat: currentSeat,
+        colorBlind,
+        avatars,
+        bgs: bgsAppearance,
+        platformChat,
+        analysis: analysisMode,
+        replayActive,
+        replayIndex,
+        replayEnd: liveState ? logLength(liveState) : 0
+      };
+    }
+
+    function hideErrorToast(): void {
+      if (toastTimer !== undefined) {
+        window.clearTimeout(toastTimer);
+        toastTimer = undefined;
+      }
+      toastEl.style.display = 'none';
+      toastEl.innerHTML = '';
+    }
+
+    function showErrorToast(message: string): void {
+      hideErrorToast();
+      toastEl.innerHTML = `
+        <span class="itsote-toast-icon" aria-hidden="true">⚠</span>
+        <span class="itsote-toast-text">${escapeHtml(message)}</span>
+        <button type="button" class="itsote-toast-close" aria-label="${escapeHtml(t('toast.dismiss'))}" title="${escapeHtml(t('toast.dismiss'))}">✕</button>
+      `;
+      toastEl.style.display = 'flex';
+      toastEl.querySelector('.itsote-toast-close')?.addEventListener('click', hideErrorToast);
+      toastTimer = window.setTimeout(hideErrorToast, TOAST_AUTO_DISMISS_MS);
+    }
+
+    function dispatchMove(move: Move): void {
+      if (replayActive) return;
+      hideErrorToast();
+      cancelBoardTargeting();
+      sendMove(move);
+    }
+
     const boardRenderer = new BoardRenderer(boardContainer);
-    const headerComp = new HeaderComponent(headerEl);
-    const playersComp = new PlayersComponent(playersEl);
+    const headerComp = new HeaderComponent(headerEl, () => {
+      openChat();
+    });
+    const playersComp = new PlayersComponent(playersEl, {
+      onOpenPlayer: (seat) => {
+        openPlayer(seat);
+      },
+      onHoverPlayer: (seat, el) => {
+        const rect = el.getBoundingClientRect();
+        hoverPlayer(seat, {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height
+        });
+      },
+      onLeavePlayer: () => {
+        leavePlayer();
+      }
+    });
     const logComp = new LogComponent(logEl);
 
     const dialogsComp = new DialogsComponent(overlayEl, bannerEl, (move) => {
-      cancelBoardTargeting();
-      sendMove(move);
+      dispatchMove(move);
     });
 
     const actionsComp = new ActionsComponent(actionsEl, {
       onSendMove: (move) => {
-        cancelBoardTargeting();
-        sendMove(move);
+        dispatchMove(move);
       },
       onRequestConfirmation: (title, message, onConfirm, options) => {
+        if (replayActive) return;
         dialogsComp.showConfirmation(title, message, onConfirm, options);
       },
       onRequestBoardTarget: (prompt, mode, callback) => {
+        if (replayActive) return;
         setupBoardTargeting(prompt, mode, callback);
       },
       onShowActionPrompt: (prompt) => {
+        if (replayActive) return;
         dialogsComp.showActionPrompt(prompt);
       },
       onCancelTargetMode: () => {
         cancelBoardTargeting(true);
+      },
+      onShowError: (message) => {
+        showErrorToast(message);
       }
     });
 
@@ -110,14 +213,14 @@ export const viewer = registerViewer<GameData, Move>(
     function cancelBoardTargeting(restoreActionPrompt = false): void {
       pendingBoardTargetCallback = null;
       boardRenderer.clearSelectableSpaces();
-      if (restoreActionPrompt && currentState) {
+      if (restoreActionPrompt && !replayActive && currentState) {
         const activePlayer = currentState.players[currentState.activePlayerIndex];
         const canSelectAction = currentState.phase === 'phase_4_actions'
           && (currentSeat === undefined || currentSeat === currentState.activePlayerIndex)
           && !activePlayer?.hasPassedActionPhase
           && !currentState.pendingDecision;
         if (canSelectAction) {
-          dialogsComp.showActionPrompt('Select a card to take an action.');
+          dialogsComp.showActionPrompt(t('prompt.selectCard'));
           return;
         }
       }
@@ -129,16 +232,18 @@ export const viewer = registerViewer<GameData, Move>(
       mode: string,
       callback: BoardTargetCallback
     ): void {
-      if (!currentState) return;
+      if (!currentState || replayActive) return;
       pendingBoardTargetCallback = callback;
       const targets = getValidTargetsForMode(currentState, mode, currentSeat);
       const canCancel = !mode.startsWith('elector_candidates_')
         && mode !== 'empty_city'
         && mode !== 'emperor_successor_noble'
         && mode !== 'dethroned_emperor'
+        && mode !== 'setup_elector'
+        && currentState.phase !== 'manual_setup'
         && currentState.pendingDecision?.type !== 'place_son';
       if (targets.length === 0) {
-        dialogsComp.showTargetBanner(`${prompt} (No eligible spaces or targets found)`, canCancel);
+        dialogsComp.showTargetBanner(t('prompt.noEligibleTargets', { prompt }), canCancel);
       } else {
         dialogsComp.showTargetBanner(prompt, canCancel);
       }
@@ -158,6 +263,7 @@ export const viewer = registerViewer<GameData, Move>(
     }
 
     function checkAutomaticPendingDecisions(data: GameData): void {
+      if (replayActive) return;
       const decision = data.pendingDecision;
       if (!decision) return;
 
@@ -166,10 +272,10 @@ export const viewer = registerViewer<GameData, Move>(
 
       if (decision.type === 'emperor_succession_choice') {
         setupBoardTargeting(
-          'Choose one of your highlighted aristocrats to take the throne (electors cannot be chosen)',
+          t('target.emperorSuccession'),
           'emperor_successor_noble',
           (targetData) => {
-            sendMove({
+            dispatchMove({
               type: 'select_emperor_successor',
               electorate: targetData.electorate as ElectorateId,
               spaceIndex: targetData.spaceIndex,
@@ -182,11 +288,16 @@ export const viewer = registerViewer<GameData, Move>(
 
       if (decision.type === 'dethroned_emperor_choice') {
         const noble = decision.data?.noble as Aristocrat | undefined;
-        const nobleStatus = noble ? `${noble.age}-year-old ${noble.side === 'couple' ? 'married Couple' : 'Baron'}` : 'former Emperor';
+        const nobleStatus = noble
+          ? t('common.yearOldNoble', {
+              age: noble.age,
+              kind: noble.side === 'couple' ? t('common.marriedCouple') : t('common.baron')
+            })
+          : t('common.formerEmperor');
         setupBoardTargeting(
-          `Choose an electorate and space for your ${nobleStatus} former Emperor to move to`,
+          t('target.dethronedEmperor', { nobleStatus }),
           'dethroned_emperor',
-          (targetData) => sendMove({
+          (targetData) => dispatchMove({
             type: 'place_dethroned_emperor',
             electorate: targetData.electorate as ElectorateId,
             spaceIndex: targetData.spaceIndex as number
@@ -214,10 +325,10 @@ export const viewer = registerViewer<GameData, Move>(
       // 1. Place Son (Phase III)
       if (decision.type === 'place_son') {
         setupBoardTargeting(
-          'Phase III: Select an open aristocrat space to place your Son (Baron, Age 15)',
+          t('target.placeSon'),
           'empty_aristocrat',
           (targetData) => {
-            sendMove({
+            dispatchMove({
               type: 'place_son',
               electorate: targetData.electorate as ElectorateId,
               spaceIndex: targetData.spaceIndex as number
@@ -229,14 +340,14 @@ export const viewer = registerViewer<GameData, Move>(
       // 2. Propose Marriage target Baron (Phase III)
       if (decision.type === 'marriage_offer' && decision.data?.step !== 'respond') {
         setupBoardTargeting(
-          'Phase III: Click an opponent Baron on the board to propose marriage, or choose in the side panel',
+          t('target.proposeMarriage'),
           'opponent_baron',
           (targetData) => {
             const eId = targetData.electorate as ElectorateId;
             const idx = targetData.spaceIndex as number;
             const piece = currentState?.electorates[eId]?.aristocratSpaces[idx] as Aristocrat;
             if (piece) {
-              sendMove({
+              dispatchMove({
                 type: 'propose_marriage',
                 targetPlayer: piece.player,
                 electorate: eId,
@@ -251,10 +362,10 @@ export const viewer = registerViewer<GameData, Move>(
       if (decision.type === 'elector_choice') {
         const eId = decision.data?.electorate as ElectorateId;
         setupBoardTargeting(
-          `Phase V: Select which of your nobles becomes Elector of ${ELECTORATE_SHORT_NAMES[eId] || eId}`,
+          t('target.electorChoice', { electorate: getElectorateShortName(eId) }),
           `elector_candidates_${eId}`,
           (targetData) => {
-            sendMove({
+            dispatchMove({
               type: 'select_elector',
               electorate: eId,
               spaceIndex: targetData.spaceType === 'privilege' ? -1 : targetData.spaceIndex as number
@@ -267,10 +378,10 @@ export const viewer = registerViewer<GameData, Move>(
       if (decision.type === 'place_vacated_elector') {
         const eId = decision.data?.electorate as ElectorateId;
         setupBoardTargeting(
-          `Phase V: Select an empty aristocrat space in ${ELECTORATE_SHORT_NAMES[eId] || eId} for your vacated noble`,
+          t('target.vacatedElector', { electorate: getElectorateShortName(eId) }),
           `empty_aristocrat_in_${eId}`,
           (targetData) => {
-            sendMove({
+            dispatchMove({
               type: 'place_vacated_elector',
               electorate: eId,
               spaceIndex: targetData.spaceIndex as number
@@ -281,19 +392,19 @@ export const viewer = registerViewer<GameData, Move>(
 
       if (decision.type === 'gray_eminence_choice') {
         setupBoardTargeting(
-          'Gray Eminence: Choose an open electorate for your age 45 Baron (+1 power point)',
+          t('target.grayEminence'),
           'gray_eminence_electorate',
-          (targetData) => sendMove({ type: 'place_gray_eminence', electorate: targetData.electorate as ElectorateId })
+          (targetData) => dispatchMove({ type: 'place_gray_eminence', electorate: targetData.electorate as ElectorateId })
         );
       }
 
       // 5. Select new emperor noble (Phase VI)
       if (decision.type === 'emperor_noble_choice') {
         setupBoardTargeting(
-          'Phase VI: Select one of your nobles from the board to sit on the Imperial Throne',
+          t('target.emperorNoble'),
           'own_noble',
           (targetData) => {
-            sendMove({
+            dispatchMove({
               type: 'select_new_emperor_noble',
               electorate: targetData.electorate as ElectorateId,
               spaceIndex: targetData.spaceIndex,
@@ -306,10 +417,10 @@ export const viewer = registerViewer<GameData, Move>(
       // 6. Emperor Action: place city (Phase VII)
       if (decision.type === 'emperor_city_choice' && decision.data?.action === 'place_empire_city') {
         setupBoardTargeting(
-          'Phase VII: Imperial City — Select an empty city space on the board',
+          t('target.emperorPlaceCity'),
           'empty_city',
           (targetData) => {
-            sendMove({
+            dispatchMove({
               type: 'emperor_place_city',
               electorate: targetData.electorate as ElectorateId,
               spaceIndex: targetData.spaceIndex as number
@@ -321,14 +432,14 @@ export const viewer = registerViewer<GameData, Move>(
       // 7. Emperor Action: move city (Phase VII, round 3)
       if (decision.type === 'emperor_city_choice' && decision.data?.action === 'move_empire_city') {
         setupBoardTargeting(
-          'Phase VII: Imperial City (Step 1/2) — Select an Imperial City to move',
+          t('target.emperorMoveCity1'),
           'empire_city',
           (fromData) => {
             setupBoardTargeting(
-              'Phase VII: Imperial City (Step 2/2) — Select empty destination city space',
+              t('target.emperorMoveCity2'),
               'empty_city',
               (toData) => {
-                sendMove({
+                dispatchMove({
                   type: 'emperor_move_city',
                   from: {
                     electorate: fromData.electorate as ElectorateId,
@@ -348,58 +459,106 @@ export const viewer = registerViewer<GameData, Move>(
 
     function renderAll(): void {
       if (!currentState) return;
-      if (currentState.phase === 'manual_setup') {
+      const ctx = buildRenderContext();
+
+      // Clear stale selectable targets before re-evaluating interactive targeting
+      boardRenderer.clearSelectableSpaces();
+      pendingBoardTargetCallback = null;
+
+      let manualSetupTargeted = false;
+      if (
+        !replayActive
+        && currentState.phase === 'manual_setup'
+        && (currentSeat === undefined || currentSeat === currentState.activePlayerIndex)
+      ) {
+        manualSetupTargeted = true;
         const step = currentState.setupStep ?? 0;
         if (step === -1) {
-          const playerName = currentState.players[currentState.activePlayerIndex]?.name ?? 'The Emperor';
-          setupBoardTargeting(`Manual setup — ${playerName}, place an Empire City on an empty city space.`, 'empty_city', (target) => {
-            sendMove({ type: 'emperor_place_city', electorate: target.electorate as ElectorateId, spaceIndex: target.spaceIndex as number });
-          });
+          const playerName = currentState.players[currentState.activePlayerIndex]?.name ?? t('common.theEmperor');
+          setupBoardTargeting(
+            t('target.manualSetupEmpireCity', { name: playerName }),
+            'empty_city',
+            (targetData) => {
+              dispatchMove({
+                type: 'emperor_place_city',
+                electorate: targetData.electorate as ElectorateId,
+                spaceIndex: targetData.spaceIndex as number
+              });
+            }
+          );
         } else {
           const isElector = step === 0;
           const isKnight = step === 4;
           const setupMode = isElector ? 'setup_elector' : isKnight ? 'empty_knight_target' : 'empty_aristocrat';
-          const labels = [
-            'place a Baron aged 45 on an empty elector space',
-            'place a Couple aged 35 on an empty aristocrat space',
-            'place a Baron aged 25 on an empty aristocrat space',
-            'place a Couple aged 15 on an empty aristocrat space',
-            'place a knight on an empty aristocrat or castle space'
-          ];
-          const playerName = currentState.players[currentState.activePlayerIndex]?.name ?? `Player ${currentState.activePlayerIndex + 1}`;
-          setupBoardTargeting(`Manual setup · Round ${step + 1} of 5 — ${playerName}, ${labels[step]}. Click a highlighted empty space on the board.`, setupMode, (target) => {
-            sendMove({ type: 'setup_place_noble', electorate: target.electorate as ElectorateId, spaceType: target.spaceType as 'elector' | 'aristocrat' | 'castle', spaceIndex: target.spaceIndex as number });
-          });
+          const stepKey = `target.manualSetup.step${Math.max(0, Math.min(4, step))}` as MessageKey;
+          const playerName = currentState.players[currentState.activePlayerIndex]?.name
+            ?? t('common.playerFallback', { num: currentState.activePlayerIndex + 1 });
+          setupBoardTargeting(
+            t('target.manualSetupRound', {
+              round: step + 1,
+              name: playerName,
+              stepLabel: t(stepKey)
+            }),
+            setupMode,
+            (targetData) => {
+              dispatchMove({
+                type: 'setup_place_noble',
+                electorate: targetData.electorate as ElectorateId,
+                spaceType: targetData.spaceType as 'elector' | 'aristocrat' | 'castle',
+                spaceIndex: targetData.spaceIndex as number
+              });
+            }
+          );
         }
       }
+
       const activePlayer = currentState.players[currentState.activePlayerIndex];
-      const canSelectAction = currentState.phase === 'phase_4_actions'
+      const canSelectAction = !replayActive
+        && currentState.phase === 'phase_4_actions'
         && (currentSeat === undefined || currentSeat === currentState.activePlayerIndex)
         && !activePlayer?.hasPassedActionPhase
         && !currentState.pendingDecision;
-      if (canSelectAction) {
-        dialogsComp.showActionPrompt('Select a card to take an action.');
-      } else if (currentState.phase !== 'manual_setup') {
+
+      if (replayActive) {
+        dialogsComp.hideTargetBanner();
+      } else if (canSelectAction) {
+        dialogsComp.showActionPrompt(t('prompt.selectCard'));
+      } else if (!manualSetupTargeted) {
         dialogsComp.hideTargetBanner();
       }
-      headerComp.render(currentState, currentSeat);
-      playersComp.render(currentState, currentSeat);
-      actionsComp.render(currentState, currentSeat);
-      logComp.render(currentState);
-      boardRenderer.render(currentState);
+
+      headerComp.render(currentState, ctx);
+      playersComp.render(currentState, ctx);
+      actionsComp.render(currentState, ctx);
+      logComp.render(currentState, ctx);
+      boardRenderer.render(currentState, {
+        colorBlind: ctx.colorBlind,
+        bgs: ctx.bgs
+      });
       dialogsComp.renderDecision(currentState, currentSeat);
       checkAutomaticPendingDecisions(currentState);
     }
 
     return {
       onState(state: GameData) {
-        const previousState = receivedState;
-        receivedState = structuredClone(state);
+        const previousState = liveState;
+        liveState = structuredClone(state);
+
+        if (replayActive) {
+          const end = logLength(liveState);
+          replayIndex = Math.max(0, Math.min(end, replayIndex));
+          setReplayInfo({ start: 0, current: replayIndex, end });
+          renderAll();
+          return;
+        }
+
         const agingLocations: ((display: GameData, source: GameData) => void)[] = [];
-        // The log only grows, so entries past the previous length are new.
-        const agingRan = previousState && state.log.length > previousState.log.length && state.log
-          .slice(previousState.log.length)
-          .some(item => item.phase === 'phase_2_aging');
+        // Only animate Phase II aging on single-round transitions when NOT in replay mode or initial mount.
+        const agingRan = previousState
+          && state.round === previousState.round + 1
+          && state.log.length > previousState.log.length
+          && state.log.length - previousState.log.length <= 25
+          && state.log.slice(previousState.log.length).some(item => item.phase === 'phase_2_aging');
         if (previousState && agingRan) {
           const changed = (before: unknown, after: unknown) => JSON.stringify(before) !== JSON.stringify(after);
           if (changed(previousState.emperorNoble, state.emperorNoble)) {
@@ -419,7 +578,7 @@ export const viewer = registerViewer<GameData, Move>(
           }
         }
         const animationId = ++agingAnimationId;
-        const displayState = agingLocations.length ? structuredClone(previousState!) : state;
+        const displayState = agingLocations.length ? structuredClone(previousState!) : liveState;
         currentState = displayState;
         cancelBoardTargeting();
         renderAll();
@@ -427,318 +586,120 @@ export const viewer = registerViewer<GameData, Move>(
           void (async () => {
             for (const refreshLocation of agingLocations) {
               await new Promise(resolve => setTimeout(resolve, AGING_TOKEN_REFRESH_DELAY_MS));
-              if (animationId !== agingAnimationId) return;
-              refreshLocation(displayState, state);
+              if (animationId !== agingAnimationId || replayActive) return;
+              refreshLocation(displayState, liveState!);
               currentState = displayState;
               renderAll();
             }
-            if (animationId === agingAnimationId) {
-              currentState = state;
+            if (animationId === agingAnimationId && !replayActive && liveState) {
+              currentState = liveState;
               renderAll();
             }
           })();
         }
       },
+
       onPlayer({ index }) {
         currentSeat = index;
         renderAll();
       },
+
+      onAvatars(urls) {
+        avatars = Array.isArray(urls) ? [...urls] : [];
+        renderAll();
+      },
+
+      onTheme({ dark }) {
+        appEl.dataset.theme = dark ? 'dark' : 'light';
+      },
+
+      onPreferences(preferences) {
+        const prefs = preferences as Record<string, unknown>;
+        if (typeof prefs.locale === 'string') {
+          setLocale(prefs.locale, () => {
+            applyLocaleAttributes(appEl);
+            renderAll();
+          });
+          applyLocaleAttributes(appEl);
+        }
+
+        if ('colorBlind' in prefs) {
+          colorBlind = prefs.colorBlind === true;
+          appEl.dataset.colorBlind = colorBlind ? 'true' : 'false';
+        }
+
+        if ('bgs' in prefs) {
+          bgsAppearance = preferences.bgs;
+        }
+
+        if ('platformChat' in prefs) {
+          platformChat = preferences.platformChat === true;
+        }
+
+        if ('analysis' in prefs) {
+          analysisMode = prefs.analysis === true;
+        }
+
+        renderAll();
+      },
+
+      onReplayStart() {
+        ++agingAnimationId;
+        replayActive = true;
+        cancelBoardTargeting();
+        dialogsComp.closeConfirmation();
+        hideErrorToast();
+        const end = liveState ? logLength(liveState) : 0;
+        replayIndex = end;
+        currentState = liveState;
+        setReplayInfo({ start: 0, current: replayIndex, end });
+        renderAll();
+      },
+
+      onReplayTo(index) {
+        if (!liveState) return;
+        ++agingAnimationId;
+        replayActive = true;
+        cancelBoardTargeting();
+        dialogsComp.closeConfirmation();
+        const end = logLength(liveState);
+        replayIndex = Math.max(0, Math.min(end, Math.floor(index)));
+        try {
+          currentState = replay(liveState, { to: replayIndex });
+        } catch {
+          currentState = liveState;
+        }
+        setReplayInfo({ start: 0, current: replayIndex, end });
+        renderAll();
+      },
+
+      onReplayEnd() {
+        ++agingAnimationId;
+        replayActive = false;
+        cancelBoardTargeting();
+        dialogsComp.closeConfirmation();
+        currentState = liveState;
+        renderAll();
+      },
+
+      onMoveResult({ ok, error }) {
+        if (ok) {
+          hideErrorToast();
+        } else {
+          const msg = error?.trim()
+            ? t('toast.moveFailed', { error: error.trim() })
+            : t('toast.moveFailed', { error: 'Invalid move' });
+          showErrorToast(msg);
+        }
+      },
+
       destroy() {
+        ++agingAnimationId;
+        hideErrorToast();
+        dialogsComp.closeConfirmation();
+        boardRenderer.destroy();
         appEl.remove();
       }
     };
   }
 );
-
-// ==========================================
-// Target Resolution Helper
-// ==========================================
-
-export function getValidTargetsForMode(
-  data: GameData,
-  mode: string,
-  viewerSeat?: number
-): SpaceSelectionTarget[] {
-  const result: SpaceSelectionTarget[] = [];
-  const decisionPlayer = (mode.startsWith('elector_candidates_') && data.pendingDecision?.type === 'elector_choice')
-    || (mode === 'dethroned_emperor' && data.pendingDecision?.type === 'dethroned_emperor_choice')
-    ? data.pendingDecision.activePlayers[0]
-    : undefined;
-  const activeP = decisionPlayer ?? (viewerSeat !== undefined ? viewerSeat : data.activePlayerIndex);
-
-  for (const [eId, electorate] of Object.entries(data.electorates) as [ElectorateId, GameData['electorates'][ElectorateId]][]) {
-    if (electorate.isClosed) continue;
-
-    if (mode === 'setup_elector' && data.players[activeP]?.id !== data.emperorPlayer && !electorate.elector) {
-      result.push({ id: `${eId}-elector`, electorateId: eId, spaceType: 'elector', spaceIndex: 0 });
-    }
-    if (mode === 'setup_aristocrat') {
-      electorate.aristocratSpaces.forEach((piece, idx) => { if (piece === null) result.push({ id: `${eId}-aristocrat-${idx + 1}`, electorateId: eId, spaceType: 'aristocrat', spaceIndex: idx }); });
-    }
-
-    if (mode === 'gray_eminence_electorate' && !electorate.grayEminence) {
-      result.push({ id: `${eId}-privilege`, electorateId: eId, spaceType: 'privilege' });
-    }
-
-    // 1. Destination Aristocrat Spaces (Permit, Son, Rhein, Move)
-    // An aristocrat can only push away a knight if there is NO empty space in that electorate!
-    if (mode === 'empty_aristocrat' || mode.startsWith('empty_aristocrat_except_')) {
-      const excludedElectorate = mode.startsWith('empty_aristocrat_except_')
-        ? mode.replace('empty_aristocrat_except_', '')
-        : null;
-
-      if (!excludedElectorate || eId !== excludedElectorate) {
-        electorate.aristocratSpaces.forEach((_, idx) => {
-          if (canEnterSpace(data, electorate, idx, { player: activeP, side: 'baron' })) {
-            result.push({
-              id: `${eId}-aristocrat-${idx + 1}`,
-              electorateId: eId,
-              spaceType: 'aristocrat',
-              spaceIndex: idx
-            });
-          }
-        });
-      }
-    }
-
-    if (mode === 'dethroned_emperor') {
-      electorate.aristocratSpaces.forEach((_, spaceIndex) => {
-        if (canEnterSpace(data, electorate, spaceIndex, { player: activeP, side: 'baron' })) {
-          result.push({
-            id: `${eId}-aristocrat-${spaceIndex + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex
-          });
-        }
-      });
-    }
-
-    // Specific electorate empty aristocrat
-    if (mode.startsWith('empty_aristocrat_in_')) {
-      const targetE = mode.replace('empty_aristocrat_in_', '');
-      if (eId === targetE) {
-        electorate.aristocratSpaces.forEach((piece, idx) => {
-          if (piece === null) {
-            result.push({
-              id: `${eId}-aristocrat-${idx + 1}`,
-              electorateId: eId,
-              spaceType: 'aristocrat',
-              spaceIndex: idx
-            });
-          }
-        });
-      }
-    }
-
-    // 2. Empty City Spaces (Ordinance, Emperor Action)
-    if (mode === 'empty_city') {
-      electorate.citySpaces.forEach((city, idx) => {
-        if (city === null) {
-          result.push({
-            id: `${eId}-city-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'city',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 3. Knight Placement Targets (Empty aristocrat or empty castle)
-    if (mode === 'empty_knight_target') {
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        // Nothing is pushed during setup.
-        if (piece === null || (data.phase !== 'manual_setup' && canEnterSpace(data, electorate, idx, { player: activeP }))) {
-          result.push({
-            id: `${eId}-aristocrat-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex: idx
-          });
-        }
-      });
-      electorate.castleSpaces.forEach((piece, idx) => {
-        if (piece === null) {
-          result.push({
-            id: `${eId}-castle-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'castle',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 3a. Source Knights (Knight card: Move)
-    if (mode === 'own_knight') {
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && !('side' in piece) && piece.player === activeP) {
-          result.push({
-            id: `${eId}-aristocrat-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex: idx
-          });
-        }
-      });
-      electorate.castleSpaces.forEach((piece, idx) => {
-        if (piece?.player === activeP) {
-          result.push({
-            id: `${eId}-castle-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'castle',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 4. Doctor Targets (Doctor card or Köln privilege):
-    // Can target:
-    // - Any opponent noble (any age, e.g. 15 -> 25)
-    // - Own noble ONLY IF age > 15 (cannot heal own 15-year-old noble)
-    if (mode === 'doctor' || mode === 'noble_any') {
-      if (electorate.elector) {
-        const isOwn15 = electorate.elector.player === activeP && electorate.elector.age <= 15;
-        if (!isOwn15) {
-          result.push({
-            id: `${eId}-elector`,
-            electorateId: eId,
-            spaceType: 'elector'
-          });
-        }
-      }
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && 'side' in piece) {
-          const noble = piece as Aristocrat;
-          const isOwn15 = noble.player === activeP && noble.age <= 15;
-          if (!isOwn15) {
-            result.push({
-              id: `${eId}-aristocrat-${idx + 1}`,
-              electorateId: eId,
-              spaceType: 'aristocrat',
-              spaceIndex: idx
-            });
-          }
-        }
-      });
-    }
-
-    // 5. Own Nobles (Move, New Emperor)
-    if (mode === 'own_noble' || mode === 'emperor_successor_noble') {
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && 'side' in piece && (piece as Aristocrat).player === activeP) {
-          result.push({
-            id: `${eId}-aristocrat-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex: idx
-          });
-        }
-      });
-      if (electorate.grayEminence?.player === activeP) {
-        result.push({ id: `${eId}-privilege`, electorateId: eId, spaceType: 'privilege' });
-      }
-    }
-
-    // 6. Own Barons (Foreign King's Daughter), including the Emperor on the throne
-    if (mode === 'own_baron') {
-      if (electorate.category === 'secular' && electorate.elector?.player === activeP && electorate.elector.side === 'baron') {
-        result.push({
-          id: `${eId}-elector`,
-          electorateId: eId,
-          spaceType: 'elector'
-        });
-      }
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && 'side' in piece && (piece as Aristocrat).player === activeP && (piece as Aristocrat).side === 'baron') {
-          result.push({
-            id: `${eId}-aristocrat-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 7. Opponent Barons (Marriage proposal)
-    if (mode === 'opponent_baron') {
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && 'side' in piece && (piece as Aristocrat).player !== activeP && (piece as Aristocrat).side === 'baron') {
-          result.push({
-            id: `${eId}-aristocrat-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 8. Own Knights on Aristocrat Space (Promotion)
-    if (mode === 'own_knight_aristocrat') {
-      electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && !('side' in piece) && (piece as Knight).player === activeP) {
-          result.push({
-            id: `${eId}-aristocrat-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'aristocrat',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 9. Existing Empire City (Emperor action move)
-    if (mode === 'empire_city') {
-      electorate.citySpaces.forEach((city, idx) => {
-        if (city && city.player === 'empire') {
-          result.push({
-            id: `${eId}-city-${idx + 1}`,
-            electorateId: eId,
-            spaceType: 'city',
-            spaceIndex: idx
-          });
-        }
-      });
-    }
-
-    // 10. Elector candidates in electorate
-    if (mode.startsWith('elector_candidates_')) {
-      const targetE = mode.replace('elector_candidates_', '');
-      if (eId === targetE) {
-        electorate.aristocratSpaces.forEach((piece, idx) => {
-          if (piece && 'side' in piece && (piece as Aristocrat).player === activeP
-            && (electorate.category !== 'spiritual' || piece.side === 'baron')) {
-            result.push({
-              id: `${eId}-aristocrat-${idx + 1}`,
-              electorateId: eId,
-              spaceType: 'aristocrat',
-              spaceIndex: idx
-            });
-          }
-        });
-        if (electorate.grayEminence?.player === activeP
-          && (electorate.category !== 'spiritual' || electorate.grayEminence.side === 'baron')) {
-          result.push({ id: `${eId}-privilege`, electorateId: eId, spaceType: 'privilege', spaceIndex: -1 });
-        }
-      }
-    }
-  }
-
-  if (mode === 'own_baron' && data.emperorNoble?.player === activeP && data.emperorNoble.side === 'baron') {
-    result.push({ id: 'throne', spaceType: 'throne' });
-  }
-
-  if ((mode === 'doctor' || mode === 'noble_any') && data.emperorNoble) {
-    const emperorNoble = data.emperorNoble;
-    const isOwn15 = emperorNoble.player === activeP && emperorNoble.age <= 15;
-    if (!isOwn15) {
-      result.push({ id: 'throne', spaceType: 'throne' });
-    }
-  }
-
-  return result;
-}

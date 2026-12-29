@@ -89,6 +89,7 @@ export interface PlayerState {
   actionCardsUsedThisRound: ActionCardId[]; // Cards bought in current round
   hasPassedActionPhase: boolean;
   vote: 'emperor' | 'rival' | null; // secret vote in Phase VI
+  dropped?: boolean;
 }
 
 export type GamePhase =
@@ -138,6 +139,36 @@ export interface PendingDecision {
   data?: Record<string, unknown>;
 }
 
+export interface InitMeta {
+  players: number;
+  expansions: string[];
+  options: Record<string, unknown>;
+  seed: string;
+  creator?: number;
+  now?: number;
+  playerNames?: Record<number, string>;
+}
+
+export type HistoryEntry =
+  | {
+      kind: 'move';
+      player: number;
+      move: Move;
+      round: number;
+      phase: GamePhase;
+      summary: string;
+      now?: number;
+      secret?: boolean;
+    }
+  | {
+      kind: 'drop';
+      player: number;
+      round: number;
+      phase: GamePhase;
+      summary: string;
+      now?: number;
+    };
+
 export interface GameData {
   round: number; // 1 to 5
   phase: GamePhase;
@@ -160,6 +191,11 @@ export interface GameData {
   setupStep?: number;
   setupTurn?: number;
   setupOrder?: number[];
+  cancelled?: boolean;
+  initMeta?: InitMeta;
+  history?: HistoryEntry[];
+  /** Standalone starting snapshot for analysis scenarios (used by replay inside analysis). */
+  scenarioBase?: GameData;
 }
 
 // ==========================================
@@ -170,7 +206,7 @@ export type Move =
   // Setup moves
   | { type: 'setup_place_emperor_city'; electorate: ElectorateId; spaceIndex: number }
   | { type: 'setup_place_noble'; electorate: ElectorateId; spaceType: 'elector' | 'aristocrat' | 'castle'; spaceIndex: number }
-  
+
   // Phase IV: Actions
   | { type: 'buy_action_card'; cardId: ActionCardId; targetData?: Record<string, unknown> }
   | { type: 'use_privilege'; electorate: ElectorateId; targetData?: Record<string, unknown> }

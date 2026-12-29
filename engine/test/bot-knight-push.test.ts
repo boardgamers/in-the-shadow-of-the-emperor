@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { isSensibleKnightPush, scoreMoveCandidate } = await import('../../viewer/src/bot.js');
+import { isSensibleKnightPush, scoreMoveCandidate } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData } from '../../viewer/src/types.js';
+import type { GameData } from '../src/types.js';
 
 /** Empty board; player 3 is Emperor. Saxony's aristocrat spaces get the given pieces. */
 function board(saxony: (GameData['electorates']['saxony']['aristocratSpaces'][number])[]): GameData {

@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { forecastElectorate, seatOutcomeValue } = await import('../../viewer/src/bot.js');
+import { forecastElectorate, seatOutcomeValue } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData } from '../../viewer/src/types.js';
+import type { GameData } from '../src/types.js';
 
 const baron = (player: number, id: string) => ({ id, player, side: 'baron' as const, age: 25 as const });
 

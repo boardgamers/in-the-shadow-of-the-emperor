@@ -10,8 +10,8 @@ describe('variable player powers option', () => {
   });
 
   it('does not change the game yet', () => {
-    const { options: _off, ...without } = init(4, [], { variablePlayerPowers: false }, 'powers');
-    const { options: _on, ...withPowers } = init(4, [], { variablePlayerPowers: true }, 'powers');
+    const { options: _off, initMeta: _metaOff, ...without } = init(4, [], { variablePlayerPowers: false }, 'powers');
+    const { options: _on, initMeta: _metaOn, ...withPowers } = init(4, [], { variablePlayerPowers: true }, 'powers');
     expect(withPowers).toEqual(without);
   });
 });

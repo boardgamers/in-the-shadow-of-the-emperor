@@ -1,94 +1,151 @@
-import { CARD_UI_DATA, ELECTORATE_SHORT_NAMES, PLAYER_BG_TINT, PLAYER_HEX } from '../constants.js';
 import { thalerCap } from '../../../engine/src/thalers.js';
+import {
+  getContrastTextColor,
+  getPlayerHex,
+  getPlayerTint,
+  getSeatBadges,
+  renderPlayerSymbolHtml,
+  type ViewerRenderContext
+} from '../appearance.js';
+import { getCardColor, getCardUIData, getElectorateShortName } from '../constants.js';
+import { t } from '../i18n.js';
 import type { ElectorateId, GameData } from '../types.js';
+
+export interface PlayerInteractionCallbacks {
+  onOpenPlayer?: (seat: number) => void;
+  onHoverPlayer?: (seat: number, el: HTMLElement) => void;
+  onLeavePlayer?: () => void;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]!);
+}
 
 export class PlayersComponent {
   private container: HTMLElement;
+  private callbacks: PlayerInteractionCallbacks;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, callbacks: PlayerInteractionCallbacks = {}) {
     this.container = container;
+    this.callbacks = callbacks;
   }
 
-  public render(data: GameData, activeSeat?: number): void {
+  public render(data: GameData, ctx: ViewerRenderContext): void {
     this.container.innerHTML = `
       <div class="players-panel">
-        <h3 class="panel-section-title">Noble Dynasties</h3>
+        <h3 class="panel-section-title">${escapeHtml(t('players.title'))}</h3>
         <div class="players-grid">
           ${data.players
             .map((player) => {
               const isCurrentTurn = data.activePlayerIndex === player.id;
-              const isMe = activeSeat === player.id;
-              const hex = PLAYER_HEX[player.color];
-              const tint = PLAYER_BG_TINT[player.color];
+              const isMe = ctx.activeSeat === player.id;
+              const hex = getPlayerHex(data, player.id, ctx.bgs);
+              const tint = getPlayerTint(data, player.id, ctx.bgs);
+              const avatarUrl = ctx.avatars[player.id]?.trim() || '';
+              const initial = (player.name.trim().charAt(0) || String(player.id + 1)).toUpperCase();
+              const initialColor = getContrastTextColor(hex);
+              const badges = getSeatBadges(player.id, ctx.bgs);
 
               // Controlled electorates
               const controlledElectors: string[] = [];
               for (const [eId, eState] of Object.entries(data.electorates) as [ElectorateId, GameData['electorates'][ElectorateId]][]) {
                 if (eState.elector && eState.elector.player === player.id) {
-                  controlledElectors.push(ELECTORATE_SHORT_NAMES[eId] || eId);
+                  controlledElectors.push(getElectorateShortName(eId));
                 }
               }
 
               // Count blue and pink cards acquired during the current round.
               const blueCount = player.actionCardsUsedThisRound.filter(
-                (c) => CARD_UI_DATA[c]?.color === 'blue'
+                (c) => getCardColor(c) === 'blue'
               ).length;
               const pinkCount = player.actionCardsUsedThisRound.filter(
-                (c) => CARD_UI_DATA[c]?.color === 'pink'
+                (c) => getCardColor(c) === 'pink'
               ).length;
 
+              const badgesHtml = badges
+                .filter((badge) => Boolean(badge.url))
+                .map(
+                  (badge) =>
+                    `<img class="player-supporter-badge" src="${escapeHtml(badge.url)}" alt="${escapeHtml(badge.label)}" title="${escapeHtml(badge.label)}" />`
+                )
+                .join('');
+
+              const avatarHtml = avatarUrl
+                ? `<span class="player-avatar-wrap" style="border-color: ${hex}; background: ${hex}; color: ${initialColor};">
+                    <img class="player-avatar-img" src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(player.name)}" />
+                    <span class="player-avatar-fallback" aria-hidden="true">${escapeHtml(initial)}</span>
+                   </span>`
+                : `<span class="player-avatar-wrap player-avatar-fallback-only" style="border-color: ${hex}; background: ${hex}; color: ${initialColor};" aria-hidden="true">${escapeHtml(initial)}</span>`;
+
               return `
-                <div class="player-card ${isCurrentTurn ? 'active-turn' : ''} ${isMe ? 'is-me' : ''}"
-                     style="border-left: 5px solid ${hex}; background: ${tint};">
+                <div class="player-card ${isCurrentTurn ? 'active-turn' : ''} ${isMe ? 'is-me' : ''} ${player.dropped ? 'is-dropped' : ''}"
+                     style="border-inline-start: 5px solid ${hex}; background: ${tint};">
                   <div class="player-card-header">
                     <div class="player-name-wrapper">
-                      <span class="player-dot" style="background: ${hex};"></span>
-                      <span class="player-title">${player.name}</span>
-                      ${isMe ? '<span class="you-tag">YOU</span>' : ''}
-                      ${data.emperorPlayer === player.id ? '<span class="emperor-tag">👑 Emperor</span>' : ''}
-                      ${data.rivalPlayer === player.id ? '<span class="rival-tag">⚔️ Rival</span>' : ''}
+                      <button type="button"
+                              class="player-identity-trigger"
+                              data-seat="${player.id}"
+                              aria-label="${escapeHtml(t('players.viewProfile', { name: player.name }))}">
+                        ${avatarHtml}
+                        <span class="player-dot" style="background: ${hex};"></span>
+                        ${renderPlayerSymbolHtml(player.id, hex, ctx.colorBlind, ctx.bgs)}
+                        <span class="player-title">${escapeHtml(player.name)}</span>
+                      </button>
+                      ${badgesHtml}
+                      ${isMe ? `<span class="you-tag">${escapeHtml(t('players.you'))}</span>` : ''}
+                      ${data.emperorPlayer === player.id ? `<span class="emperor-tag">${escapeHtml(t('players.emperor'))}</span>` : ''}
+                      ${data.rivalPlayer === player.id ? `<span class="rival-tag">${escapeHtml(t('players.rival'))}</span>` : ''}
                     </div>
-                    ${player.hasPassedActionPhase ? '<span class="passed-tag">PASSED</span>' : ''}
+                    <div class="player-status-tags">
+                      ${player.dropped ? `<span class="dropped-tag">${escapeHtml(t('players.dropped'))}</span>` : ''}
+                      ${!player.dropped && player.hasPassedActionPhase ? `<span class="passed-tag">${escapeHtml(t('players.passed'))}</span>` : ''}
+                    </div>
                   </div>
 
                   <!-- Resources -->
                   <div class="player-stats-row">
-                    <div class="stat-box thalers-stat" title="Thalers (0 to ${thalerCap(player)})">
-                      <span class="stat-icon">💰</span>
+                    <div class="stat-box thalers-stat" title="${escapeHtml(t('players.thalersTitle', { cap: thalerCap(player) }))}">
+                      <span class="stat-icon" aria-hidden="true">💰</span>
                       <span class="stat-val">$${player.thalers}</span>
                     </div>
 
-                    <div class="stat-box vp-stat" title="Victory Points">
-                      <span class="stat-icon">⭐</span>
+                    <div class="stat-box vp-stat" title="${escapeHtml(t('players.vpTitle'))}">
+                      <span class="stat-icon" aria-hidden="true">⭐</span>
                       <span class="stat-val">${player.victoryPoints}</span>
-                      <span class="stat-unit">VP</span>
+                      <span class="stat-unit">${escapeHtml(t('common.vpShort'))}</span>
                     </div>
 
-                    <div class="stat-box supply-stat" title="Supply: Barons, Knights, Cities remaining">
-                      <span class="mini-supply" title="Barons in supply">👤 ${player.baronsInSupply}</span>
-                      <span class="mini-supply" title="Knights in supply">⚔️ ${player.knightsInSupply}</span>
-                      <span class="mini-supply" title="Cities in supply">🏰 ${player.citiesInSupply}</span>
+                    <div class="stat-box supply-stat" title="${escapeHtml(t('players.supplyTitle'))}">
+                      <span class="mini-supply" title="${escapeHtml(t('players.baronsSupply'))}">👤 ${player.baronsInSupply}</span>
+                      <span class="mini-supply" title="${escapeHtml(t('players.knightsSupply'))}">⚔️ ${player.knightsInSupply}</span>
+                      <span class="mini-supply" title="${escapeHtml(t('players.citiesSupply'))}">🏰 ${player.citiesInSupply}</span>
                     </div>
                   </div>
 
                   <!-- Electors held -->
                   <div class="player-electors-row">
-                    <span class="sub-label">Electors:</span>
+                    <span class="sub-label">${escapeHtml(t('players.electorsLabel'))}</span>
                     ${
                       controlledElectors.length > 0
-                        ? controlledElectors.map((e) => `<span class="elector-badge">${e}</span>`).join(' ')
-                        : '<span class="none-text">None</span>'
+                        ? controlledElectors.map((e) => `<span class="elector-badge">${escapeHtml(e)}</span>`).join(' ')
+                        : `<span class="none-text">${escapeHtml(t('common.none'))}</span>`
                     }
                   </div>
 
                   <!-- Action cards acquired this round -->
                   <div class="player-cards-row">
-                    <span class="sub-label">Cards this round:</span>
-                    <span class="card-count-badge blue-badge" title="Blue action cards acquired this round">
-                      👶 ${blueCount} Blue
+                    <span class="sub-label">${escapeHtml(t('players.cardsThisRoundLabel'))}</span>
+                    <span class="card-count-badge blue-badge" title="${escapeHtml(t('players.blueCardsTitle'))}">
+                      👶 ${escapeHtml(t('players.blueCount', { count: blueCount }))}
                     </span>
-                    <span class="card-count-badge pink-badge" title="Pink action cards acquired this round">
-                      💍 ${pinkCount} Pink
+                    <span class="card-count-badge pink-badge" title="${escapeHtml(t('players.pinkCardsTitle'))}">
+                      💍 ${escapeHtml(t('players.pinkCount', { count: pinkCount }))}
                     </span>
                   </div>
 
@@ -97,9 +154,9 @@ export class PlayersComponent {
                     player.actionCardsUsedThisRound.length > 0
                       ? `
                     <div class="player-cards-used">
-                      <span class="sub-label">Used this round:</span>
+                      <span class="sub-label">${escapeHtml(t('players.usedThisRoundLabel'))}</span>
                       <span class="cards-list">${player.actionCardsUsedThisRound
-                        .map((c) => CARD_UI_DATA[c]?.name || c)
+                        .map((c) => escapeHtml(getCardUIData(c).name))
                         .join(', ')}</span>
                     </div>
                   `
@@ -112,5 +169,28 @@ export class PlayersComponent {
         </div>
       </div>
     `;
+
+    // Fallback cleanly if an avatar URL fails to load
+    this.container.querySelectorAll<HTMLImageElement>('.player-avatar-img').forEach((img) => {
+      img.addEventListener('error', () => {
+        img.style.display = 'none';
+        img.parentElement?.classList.add('player-avatar-fallback-only');
+      });
+    });
+
+    // Wire BGS player profile click & hover cards
+    this.container.querySelectorAll<HTMLButtonElement>('.player-identity-trigger').forEach((btn) => {
+      const seat = Number(btn.dataset.seat);
+      if (!Number.isInteger(seat)) return;
+      btn.addEventListener('click', () => {
+        this.callbacks.onOpenPlayer?.(seat);
+      });
+      btn.addEventListener('mouseenter', () => {
+        this.callbacks.onHoverPlayer?.(seat, btn);
+      });
+      btn.addEventListener('mouseleave', () => {
+        this.callbacks.onLeavePlayer?.();
+      });
+    });
   }
 }

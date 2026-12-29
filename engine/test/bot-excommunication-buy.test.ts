@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { excommunicationValue } = await import('../../viewer/src/bot.js');
+import { excommunicationValue } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { ElectorateId, GameData } from '../../viewer/src/types.js';
+import type { ElectorateId, GameData } from '../src/types.js';
 
 /**
  * Electors are set as seated Barons with no other pieces, so each holder keeps their seat

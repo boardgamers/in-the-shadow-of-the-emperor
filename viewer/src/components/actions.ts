@@ -1,8 +1,21 @@
-import { CARD_UI_DATA, ELECTORATE_SHORT_NAMES, PLAYER_BG_TINT, PLAYER_HEX, PRIVILEGE_DESCRIPTIONS } from '../constants.js';
 import { thalerCap } from '../../../engine/src/thalers.js';
+import {
+  getPlayerHex,
+  getPlayerTint,
+  renderPlayerSymbolHtml,
+  type ViewerRenderContext
+} from '../appearance.js';
 import type { BoardTargetCallback } from '../board.js';
-import type { ConfirmationOptions } from './dialogs.js';
+import {
+  getCardUIData,
+  getElectorateName,
+  getElectorateShortName,
+  getPhaseTitle,
+  getPrivilegeDescription
+} from '../constants.js';
+import { t } from '../i18n.js';
 import type { ActionCardId, Aristocrat, ElectorateId, GameData, Move, PendingDecision } from '../types.js';
+import type { ConfirmationOptions } from './dialogs.js';
 
 export interface ActionInteractionCallbacks {
   onSendMove: (move: Move) => void;
@@ -14,6 +27,17 @@ export interface ActionInteractionCallbacks {
   ) => void;
   onShowActionPrompt: (prompt: string) => void;
   onCancelTargetMode: () => void;
+  onShowError: (message: string) => void;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[ch]!);
 }
 
 export class ActionsComponent {
@@ -26,51 +50,72 @@ export class ActionsComponent {
     this.callbacks = callbacks;
   }
 
-  public render(data: GameData, activeSeat?: number): void {
+  private playerLabel(data: GameData, seat: number): string {
+    return data.players[seat]?.name ?? t('common.playerFallback', { num: seat + 1 });
+  }
+
+  public render(data: GameData, ctx: ViewerRenderContext): void {
     const decision = data.pendingDecision;
+
+    if (ctx.replayActive) {
+      const phaseInfo = getPhaseTitle(data.phase);
+      this.container.innerHTML = `
+        <div class="actions-panel disabled-panel replay-readonly-panel">
+          <div class="panel-header">
+            <h3>${escapeHtml(t('replay.bannerTitle'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(phaseInfo.title)}</span>
+          </div>
+          <div class="phase-not-active-msg">
+            ⏪ ${escapeHtml(t('replay.bannerDesc', { current: ctx.replayIndex, end: ctx.replayEnd }))}
+          </div>
+        </div>
+      `;
+      return;
+    }
 
     // Check if there is an in-panel decision (like Phase V tie-break or Phase VI secret ballot)
     if (decision) {
       if (decision.type === 'tie_break') {
-        this.renderTieBreakDecision(data, decision, activeSeat);
+        this.renderTieBreakDecision(data, decision, ctx);
         return;
       }
       if (decision.type === 'secret_vote') {
-        this.renderSecretVoteDecision(data, decision, activeSeat);
+        this.renderSecretVoteDecision(data, decision, ctx);
         return;
       }
       if (decision.type === 'election_card_choice') {
-        this.renderElectionCardDecision(data, decision, activeSeat);
+        this.renderElectionCardDecision(data, decision, ctx);
         return;
       }
       if (decision.type === 'emperor_succession_choice') {
-        this.renderEmperorSuccessionDecision(data, decision, activeSeat);
+        this.renderEmperorSuccessionDecision(data, decision, ctx);
         return;
       }
       if (decision.type === 'dethroned_emperor_choice') {
-        this.renderDethronedEmperorDecision(data, decision, activeSeat);
+        this.renderDethronedEmperorDecision(data, decision, ctx);
         return;
       }
       if (decision.type === 'marriage_offer') {
-        this.renderMarriageDecision(data, decision, activeSeat);
+        this.renderMarriageDecision(data, decision, ctx);
         return;
       }
     }
 
     const isPhase4 = data.phase === 'phase_4_actions';
     const activePlayer = data.players[data.activePlayerIndex];
-    const isMyTurn = activeSeat === undefined || activeSeat === data.activePlayerIndex;
+    const isMyTurn = ctx.activeSeat === undefined || ctx.activeSeat === data.activePlayerIndex;
     const canAct = isPhase4 && isMyTurn && !activePlayer?.hasPassedActionPhase;
 
     if (!isPhase4) {
+      const phaseTitle = getPhaseTitle(data.phase).title;
       this.container.innerHTML = `
         <div class="actions-panel disabled-panel">
           <div class="panel-header">
-            <h3>Actions & Privileges</h3>
-            <span class="panel-subtitle">Available during Phase IV: Actions</span>
+            <h3>${escapeHtml(t('actions.titleDisabled'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('actions.availablePhase4'))}</span>
           </div>
           <div class="phase-not-active-msg">
-            ⏳ Actions are only available during Phase IV. Current phase: <strong>${data.phase}</strong>.
+            ${t('actions.notPhase4Msg', { phase: escapeHtml(phaseTitle) })}
           </div>
         </div>
       `;
@@ -81,14 +126,14 @@ export class ActionsComponent {
       this.container.innerHTML = `
         <div class="actions-panel disabled-panel">
           <div class="panel-header">
-            <h3>Actions & Privileges</h3>
-            <span class="panel-subtitle">Waiting for active player...</span>
+            <h3>${escapeHtml(t('actions.titleDisabled'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('actions.waitingActivePlayer'))}</span>
           </div>
           <div class="phase-not-active-msg">
             ${
               activePlayer?.hasPassedActionPhase
-                ? 'You have already passed for this round.'
-                : `Waiting for ${activePlayer?.name ?? `Player ${data.activePlayerIndex + 1}`} to act.`
+                ? escapeHtml(t('actions.alreadyPassed'))
+                : escapeHtml(t('actions.waitingForPlayer', { name: this.playerLabel(data, data.activePlayerIndex) }))
             }
           </div>
         </div>
@@ -105,8 +150,8 @@ export class ActionsComponent {
       if (eState && !eState.isClosed && eState.elector?.player === activePlayer.id && !eState.privilegeUsed && hasPrivilegeResource) {
         availablePrivileges.push({
           eId,
-          name: ELECTORATE_SHORT_NAMES[eId],
-          description: PRIVILEGE_DESCRIPTIONS[eId] ?? 'No privilege description available.'
+          name: getElectorateShortName(eId),
+          description: getPrivilegeDescription(eId) || t('privilege.none')
         });
       }
     }
@@ -131,11 +176,11 @@ export class ActionsComponent {
       <div class="actions-panel">
         <div class="panel-header">
           <div>
-            <h3>Actions & Card Market</h3>
-            <span class="panel-subtitle">${activePlayer.name} - You have <strong>$${activePlayer.thalers}</strong></span>
+            <h3>${escapeHtml(t('actions.marketTitle'))}</h3>
+            <span class="panel-subtitle">${t('actions.playerThalers', { name: escapeHtml(activePlayer.name), thalers: activePlayer.thalers })}</span>
           </div>
-          <button id="btn-pass-turn" class="btn btn-warning">
-            Pass Action Phase
+          <button type="button" id="btn-pass-turn" class="btn btn-warning">
+            ${escapeHtml(t('actions.passButton'))}
           </button>
         </div>
 
@@ -144,13 +189,13 @@ export class ActionsComponent {
           availablePrivileges.length > 0
             ? `
           <div class="privileges-box">
-            <span class="privileges-title">👑 Available Elector Privileges:</span>
+            <span class="privileges-title">${escapeHtml(t('actions.privilegesTitle'))}</span>
             <div class="privilege-buttons-list">
               ${availablePrivileges
                 .map(
                   (p) => `
-                <button class="btn btn-privilege btn-use-privilege" data-electorate="${p.eId}" title="${p.description}">
-                  ⚡ ${p.name}: ${p.description}
+                <button type="button" class="btn btn-privilege btn-use-privilege" data-electorate="${p.eId}" title="${escapeHtml(p.description)}">
+                  ⚡ ${escapeHtml(p.name)}: ${escapeHtml(p.description)}
                 </button>
               `
                 )
@@ -166,12 +211,12 @@ export class ActionsComponent {
         <div class="cards-market-grid">
           ${cardCatalog
             .map((cardId) => {
-              const card = CARD_UI_DATA[cardId];
+              const card = getCardUIData(cardId);
               const knightsOnBoard = cardId === 'knight' ? this.countKnightsOnBoard(data, activePlayer.id) : 0;
               const promotableKnights = cardId === 'promotion' ? this.countKnightsOnAristocratSpaces(data, activePlayer.id) : 0;
               const remaining = cardId === 'knight'
-                ? `Supply: ${activePlayer.knightsInSupply} · Board: ${knightsOnBoard}`
-                : data.cardSupply[cardId] ?? 0;
+                ? t('actions.knightStock', { supply: activePlayer.knightsInSupply, board: knightsOnBoard })
+                : String(data.cardSupply[cardId] ?? 0);
               const isAvailable = cardId === 'knight'
                 ? activePlayer.knightsInSupply > 0 || knightsOnBoard > 0
                 : (data.cardSupply[cardId] ?? 0) > 0;
@@ -184,23 +229,23 @@ export class ActionsComponent {
               const canAffordCouplePermit = isPermit && activePlayer.thalers >= 5;
 
               return `
-                <div class="action-card-item card-${card.color} ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'card-disabled' : ''}">
+                <div class="action-card-item card-${card.color} ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'card-disabled' : ''}" title="${escapeHtml(card.tooltip)}">
                   <div class="card-item-header">
-                    <span class="card-color-tag tag-${card.color}">${card.colorLabel}</span>
+                    <span class="card-color-tag tag-${card.color}">${escapeHtml(card.colorLabel)}</span>
                   </div>
-                  <h4 class="card-item-title">${card.name}</h4>
-                  <p class="card-item-desc">${card.description}</p>
+                  <h4 class="card-item-title">${escapeHtml(card.name)}</h4>
+                  <p class="card-item-desc">${escapeHtml(card.description)}</p>
                   <div class="card-item-footer">
-                    <span class="card-supply-count">Stock: ${remaining}</span>
+                    <span class="card-supply-count">${escapeHtml(t('actions.stockLabel', { remaining }))}</span>
                     ${
                       isPermit
                         ? `
                       <div class="permit-btn-group">
-                        <button class="btn btn-sm btn-primary btn-buy-card" data-card="permit" data-permit-side="baron" ${!isAvailable || !canAfford ? 'disabled' : ''}>
-                          Baron <span class="btn-card-price">($3)</span>
+                        <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="permit" data-permit-side="baron" ${!isAvailable || !canAfford ? 'disabled' : ''}>
+                          ${escapeHtml(t('common.baron'))} <span class="btn-card-price">($3)</span>
                         </button>
-                        <button class="btn btn-sm btn-outline-primary btn-buy-card" data-card="permit" data-permit-side="couple" ${!isAvailable || !canAffordCouplePermit ? 'disabled' : ''}>
-                          Couple <span class="btn-card-price">($5)</span>
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-buy-card" data-card="permit" data-permit-side="couple" ${!isAvailable || !canAffordCouplePermit ? 'disabled' : ''}>
+                          ${escapeHtml(t('common.couple'))} <span class="btn-card-price">($5)</span>
                         </button>
                       </div>
                     `
@@ -208,16 +253,16 @@ export class ActionsComponent {
                         ? `
                       <div class="knight-btn-group">
                         <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="add" ${!canAfford || activePlayer.knightsInSupply <= 0 ? 'disabled' : ''}>
-                          Add <span class="btn-card-price">($1)</span>
+                          ${escapeHtml(t('common.add'))} <span class="btn-card-price">($1)</span>
                         </button>
                         <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="move" ${!canAfford || knightsOnBoard <= 0 ? 'disabled' : ''}>
-                          Move <span class="btn-card-price">($1)</span>
+                          ${escapeHtml(t('common.move'))} <span class="btn-card-price">($1)</span>
                         </button>
                       </div>
                     `
                         : `
-                      <button class="btn btn-sm btn-primary btn-buy-card" data-card="${cardId}" ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'disabled' : ''}>
-                        Buy <span class="btn-card-price">($${card.cost})</span>
+                      <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="${cardId}" ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'disabled' : ''}>
+                        ${escapeHtml(t('common.buy'))} <span class="btn-card-price">($${card.cost})</span>
                       </button>
                     `
                     }
@@ -240,11 +285,11 @@ export class ActionsComponent {
       passBtn.addEventListener('click', () => {
         const thalers = activePlayer.thalers;
         const unspent = thalers > 0
-          ? `You still have ${thalers} unspent Thaler${thalers === 1 ? '' : 's'}.`
+          ? t(thalers === 1 ? 'actions.passUnspentSingle' : 'actions.passUnspentPlural', { count: thalers })
           : undefined;
         this.callbacks.onRequestConfirmation(
-          'Pass Action Phase?',
-          'You will take no more actions this round.',
+          t('actions.passConfirmTitle'),
+          t('actions.passConfirmMsg'),
           () => {
             this.callbacks.onSendMove({ type: 'pass_action_phase' });
           },
@@ -265,7 +310,7 @@ export class ActionsComponent {
     this.container.querySelectorAll<HTMLButtonElement>('.btn-buy-card').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.knightAction) {
-          if (btn.dataset.knightAction === 'add') this.startKnightPlacement(data);
+          if (btn.dataset.knightAction === 'add') this.startKnightPlacement();
           else this.startKnightMove();
           return;
         }
@@ -286,8 +331,7 @@ export class ActionsComponent {
     }
 
     if (electorateId === 'koln') {
-      // Free Doctor action
-      this.callbacks.onRequestBoardTarget('Doctor (Köln Privilege): Select an eligible noble or the Emperor on the throne to de-age (-10 yrs) or age an opponent (+10 yrs)', 'doctor', (targetData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.koln'), 'doctor', (targetData) => {
         this.callbacks.onSendMove({
           type: 'use_privilege',
           electorate: electorateId,
@@ -298,12 +342,11 @@ export class ActionsComponent {
     }
 
     if (electorateId === 'rhein') {
-      // Free Baron age 15 placement
       if (activePlayer.baronsInSupply <= 0) {
-        alert('No barons in supply to place.');
+        this.callbacks.onShowError(t('actions.err.noBaronsSupply'));
         return;
       }
-      this.callbacks.onRequestBoardTarget('Rhein Privilege: Select an empty aristocrat space on the board for your Baron (Age 15)', 'empty_aristocrat', (targetData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.rhein'), 'empty_aristocrat', (targetData) => {
         this.callbacks.onSendMove({
           type: 'use_privilege',
           electorate: electorateId,
@@ -322,21 +365,24 @@ export class ActionsComponent {
       if (!picker) return;
       picker.hidden = false;
       if (exhaustedCards.length === 0) {
-        this.callbacks.onShowActionPrompt('Trier Privilege: No exhausted action cards are available to replay.');
-        picker.innerHTML = '<p class="trier-empty-message">There are no exhausted Phase IV action cards. Cards with stock can be bought from the action panel.</p>';
+        this.callbacks.onShowActionPrompt(t('actions.prompt.trierEmpty'));
+        picker.innerHTML = `<p class="trier-empty-message">${escapeHtml(t('actions.trierEmptyBox'))}</p>`;
         return;
       }
-      this.callbacks.onShowActionPrompt('Trier Privilege: Select an exhausted action card to replay.');
+      this.callbacks.onShowActionPrompt(t('actions.prompt.trierPick'));
       picker.innerHTML = `
-        <span class="trier-picker-title">Choose an exhausted card to replay:</span>
+        <span class="trier-picker-title">${escapeHtml(t('actions.trierPickerTitle'))}</span>
         <div class="trier-picker-options">
           ${exhaustedCards.flatMap(cardId => {
-            const card = CARD_UI_DATA[cardId];
+            const card = getCardUIData(cardId);
             const permitChoices = cardId === 'permit'
-              ? [{ side: 'baron', cost: 3 }, { side: 'couple', cost: 5 }]
-              : [{ side: '', cost: card.cost }];
+              ? [
+                  { side: 'baron', label: t('common.baron'), cost: 3 },
+                  { side: 'couple', label: t('common.couple'), cost: 5 }
+                ]
+              : [{ side: '', label: '', cost: card.cost }];
             return permitChoices.map(choice => `<button type="button" class="btn btn-sm btn-outline-primary btn-trier-card" data-card="${cardId}" data-permit-side="${choice.side}">
-              ${card.name}${choice.side ? ` (${choice.side})` : ''} ($${choice.cost})
+              ${escapeHtml(card.name)}${choice.label ? ` (${escapeHtml(choice.label)})` : ''} ($${choice.cost})
             </button>`);
           }).join('')}
         </div>`;
@@ -370,36 +416,33 @@ export class ActionsComponent {
     activePlayer: GameData['players'][number],
     permitSide: 'baron' | 'couple' | null
   ): void {
-    // Immediate cards requiring no target:
     if (cardId === 'rival') {
       this.callbacks.onRequestConfirmation(
-        'Take the Rival card?',
-        'You will become the challenger for the Imperial Election. Your action phase ends immediately, so you cannot take any more action cards this round.',
+        t('actions.confirm.rival.title'),
+        t('actions.confirm.rival.msg'),
         () => this.sendCardMove(cardId),
-        { confirmLabel: 'Take' }
+        { confirmLabel: t('common.take') }
       );
       return;
     }
 
-    const electionNote = data.rivalPlayer !== null
-      ? ''
-      : ' It only has an effect if a player takes the Rival card and an election is held this round.';
+    const electionNote = data.rivalPlayer !== null ? '' : t('actions.confirm.electionNote');
     const confirmationCards: Partial<Record<ActionCardId, { title: string; message: string }>> = {
       pope: {
-        title: 'Buy the Pope card?',
-        message: 'Confirm that you want to buy the Pope card. It gives you 1 extra vote (not tied to any electorate) in the Emperor Election (Phase VI).' + electionNote
+        title: t('actions.confirm.pope.title'),
+        message: t('actions.confirm.pope.msg', { note: electionNote })
       },
       church_influence: {
-        title: 'Buy Church Influence?',
-        message: 'Confirm that you want to buy the Church Influence card. Before the Emperor Election (Phase VI), you choose an Archdiocese: each aristocrat and knight matching its elector’s color adds a vote for that elector’s owner.' + electionNote
+        title: t('actions.confirm.churchInfluence.title'),
+        message: t('actions.confirm.churchInfluence.msg', { note: electionNote })
       },
       excommunication: {
-        title: 'Buy Excommunication?',
-        message: 'Confirm that you want to buy the Excommunication card. Before the Emperor Election (Phase VI), you choose a secular electorate; its elector does not vote.' + electionNote
+        title: t('actions.confirm.excommunication.title'),
+        message: t('actions.confirm.excommunication.msg', { note: electionNote })
       },
       indulgence: {
-        title: 'Buy Indulgence?',
-        message: 'Confirm that you want to buy the Indulgence card. You gain 1 Victory Point immediately.'
+        title: t('actions.confirm.indulgence.title'),
+        message: t('actions.confirm.indulgence.msg')
       }
     };
     const confirmation = confirmationCards[cardId];
@@ -408,7 +451,7 @@ export class ActionsComponent {
         confirmation.title,
         confirmation.message,
         () => this.sendCardMove(cardId),
-        { tone: 'info', confirmLabel: 'Buy' }
+        { tone: 'info', confirmLabel: t('common.buy') }
       );
       return;
     }
@@ -418,11 +461,11 @@ export class ActionsComponent {
       return;
     }
 
-    // Permit: place baron or couple on secular space
     if (cardId === 'permit') {
       const side = permitSide || 'baron';
+      const sideLabel = side === 'couple' ? t('common.couple') : t('common.baron');
       this.callbacks.onRequestBoardTarget(
-        `Permit: Select an empty space on the board to place your ${side.toUpperCase()} (Age 15)`,
+        t('actions.prompt.permit', { side: sideLabel }),
         'empty_aristocrat',
         (targetData) => {
           this.sendCardMove('permit', { ...targetData, side });
@@ -431,52 +474,46 @@ export class ActionsComponent {
       return;
     }
 
-    // Ordinance: place city
     if (cardId === 'ordinance') {
       if (activePlayer.citiesInSupply <= 0) {
-        alert('No cities in supply to place.');
+        this.callbacks.onShowError(t('actions.err.noCitiesSupply'));
         return;
       }
-      this.callbacks.onRequestBoardTarget('Ordinance: Select an empty city space on the board', 'empty_city', (targetData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.ordinance'), 'empty_city', (targetData) => {
         this.sendCardMove('ordinance', targetData);
       });
       return;
     }
 
-    // Doctor: de-age own noble or age opponent
     if (cardId === 'doctor') {
-      this.callbacks.onRequestBoardTarget('Doctor: Select an eligible noble or the Emperor on the throne to de-age (-10 yrs) or age an opponent (+10 yrs)', 'doctor', (targetData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.doctor'), 'doctor', (targetData) => {
         this.sendCardMove('doctor', targetData);
       });
       return;
     }
 
-    // Promotion: promote knight to Baron
     if (cardId === 'promotion') {
       if (activePlayer.baronsInSupply <= 0) {
-        alert('No barons in supply to promote.');
+        this.callbacks.onShowError(t('actions.err.noBaronsPromote'));
         return;
       }
-      this.callbacks.onRequestBoardTarget('Promotion: Select one of your knights on an aristocrat space to promote to Baron', 'own_knight_aristocrat', (targetData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.promotion'), 'own_knight_aristocrat', (targetData) => {
         this.sendCardMove('promotion', targetData);
       });
       return;
     }
 
-    // Foreign King's Daughter: flip own Baron to Couple
     if (cardId === 'foreign_kings_daughter') {
-      this.callbacks.onRequestBoardTarget("Foreign Princess: Select one of your Barons or a Baron Elector in a secular electorate to marry and flip to Couple", 'own_baron', (targetData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.foreignPrincess'), 'own_baron', (targetData) => {
         this.sendCardMove('foreign_kings_daughter', targetData);
       });
       return;
     }
 
-    // Move: move noble to another electorate
     if (cardId === 'move') {
-      this.callbacks.onRequestBoardTarget('Move Card (Step 1/2): Select one of your nobles on the board to move', 'own_noble', (fromData) => {
-        // Step 2: Target space in another electorate
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.move1'), 'own_noble', (fromData) => {
         this.callbacks.onRequestBoardTarget(
-          'Move Card (Step 2/2): Select an open aristocrat space in ANOTHER electorate',
+          t('actions.prompt.move2'),
           `empty_aristocrat_except_${fromData.electorate}`,
           (toData) => {
             this.sendCardMove('move', {
@@ -491,15 +528,14 @@ export class ActionsComponent {
       return;
     }
 
-    // Knight card: place knight
     if (cardId === 'knight') {
-      this.startKnightPlacement(data);
+      this.startKnightPlacement();
       return;
     }
   }
 
-  private startKnightPlacement(data: GameData): void {
-    this.callbacks.onRequestBoardTarget('Recruit Knight: Select an empty aristocrat or castle space on the board', 'empty_knight_target', (targetData) => {
+  private startKnightPlacement(): void {
+    this.callbacks.onRequestBoardTarget(t('actions.prompt.recruitKnight'), 'empty_knight_target', (targetData) => {
       this.callbacks.onSendMove({
         type: 'place_or_move_knight',
         to: {
@@ -512,8 +548,8 @@ export class ActionsComponent {
   }
 
   private startKnightMove(): void {
-    this.callbacks.onRequestBoardTarget('Move Knight: Select one of your knights on the board', 'own_knight', (fromData) => {
-      this.callbacks.onRequestBoardTarget('Move Knight: Select an empty aristocrat or castle space', 'empty_knight_target', (toData) => {
+    this.callbacks.onRequestBoardTarget(t('actions.prompt.moveKnight1'), 'own_knight', (fromData) => {
+      this.callbacks.onRequestBoardTarget(t('actions.prompt.moveKnight2'), 'empty_knight_target', (toData) => {
         this.callbacks.onSendMove({
           type: 'place_or_move_knight',
           from: {
@@ -545,33 +581,38 @@ export class ActionsComponent {
     }, 0);
   }
 
-  private renderTieBreakDecision(data: GameData, decision: PendingDecision, activeSeat?: number): void {
+  private renderTieBreakDecision(data: GameData, decision: PendingDecision, ctx: ViewerRenderContext): void {
     const tiedPlayers = (decision.data?.tiedPlayers as number[]) || [];
     const electorateId = decision.data?.electorate as ElectorateId;
-    const tiedScore = decision.data?.tiedScore ?? '';
-    const electorateName = ELECTORATE_SHORT_NAMES[electorateId] || electorateId;
+    const tiedScore = Number(decision.data?.tiedScore ?? 0);
+    const electorateName = getElectorateShortName(electorateId);
     const choosingNoble = decision.data?.stage === 'choose_noble';
     const chosenPlayer = Number(decision.data?.chosenPlayer);
-    const canChoose = activeSeat === undefined || (choosingNoble
-      ? activeSeat === chosenPlayer
-      : activeSeat === data.emperorPlayer);
+    const canChoose = ctx.activeSeat === undefined || (choosingNoble
+      ? ctx.activeSeat === chosenPlayer
+      : ctx.activeSeat === data.emperorPlayer);
     const eligibleNobles = (decision.data?.eligibleNobles as { spaceIndex: number; side: string; age: number }[]) || [];
+
+    const promptMain = t(
+      tiedScore === 1 ? 'decision.tieBreak.promptSingle' : 'decision.tieBreak.promptPlural',
+      { score: tiedScore, electorate: escapeHtml(electorateName) }
+    );
 
     this.container.innerHTML = `
       <div class="actions-panel decision-panel tiebreak-panel">
         <div class="panel-header">
           <div>
-            <h3>👑 Imperial Decision: Tie-Break</h3>
-            <span class="panel-subtitle">Phase V: New Electors in <strong>${electorateName}</strong></span>
+            <h3>${escapeHtml(t('decision.tieBreak.title'))}</h3>
+            <span class="panel-subtitle">${t('decision.tieBreak.subtitle', { electorate: escapeHtml(electorateName) })}</span>
           </div>
         </div>
 
         <div class="decision-content">
           <p class="decision-prompt">
-            Multiple noble families are tied with <strong>${tiedScore} Power Point${tiedScore === 1 ? '' : 's'}</strong> in <strong>${electorateName}</strong>.
+            ${promptMain}
             ${choosingNoble
-              ? `Player ${data.players[chosenPlayer]?.color.toUpperCase()} must choose which aristocrat claims the title of Elector (+2 VP).`
-              : 'The Emperor must decide which family claims the title of Elector (+2 VP)!'}
+              ? escapeHtml(t('decision.tieBreak.chooseNoble', { name: this.playerLabel(data, chosenPlayer) }))
+              : escapeHtml(t('decision.tieBreak.emperorDecides'))}
           </p>
 
           ${
@@ -580,38 +621,40 @@ export class ActionsComponent {
             <div class="tiebreak-player-choices">
               ${choosingNoble
                 ? eligibleNobles.map((noble) => {
-                    const p = data.players[chosenPlayer];
-                    const hex = PLAYER_HEX[p.color];
-                    const tint = PLAYER_BG_TINT[p.color];
+                    const hex = getPlayerHex(data, chosenPlayer, ctx.bgs);
+                    const tint = getPlayerTint(data, chosenPlayer, ctx.bgs);
+                    const kind = noble.side === 'couple' ? t('common.couple') : t('common.baron');
                     return `
-                    <button class="btn btn-tiebreak-choice btn-choose-tiebreak-noble" data-space-index="${noble.spaceIndex}"
-                            style="border-left: 6px solid ${hex}; background: ${tint};">
+                    <button type="button" class="btn btn-tiebreak-choice btn-choose-tiebreak-noble" data-space-index="${noble.spaceIndex}"
+                            style="border-inline-start: 6px solid ${hex}; background: ${tint};">
                       <div class="tiebreak-choice-left">
                         <span class="player-dot" style="background: ${hex};"></span>
+                        ${renderPlayerSymbolHtml(chosenPlayer, hex, ctx.colorBlind, ctx.bgs)}
                         <div class="tiebreak-choice-name">
-                          <span class="choice-title">${noble.side === 'couple' ? 'Couple' : 'Baron'} (Age ${noble.age})</span>
-                          <span class="choice-sub">${noble.spaceIndex === -1 ? 'Gray Eminence space' : `Aristocrat space ${noble.spaceIndex + 1}`}</span>
+                          <span class="choice-title">${escapeHtml(t('decision.tieBreak.nobleLabel', { kind, age: noble.age }))}</span>
+                          <span class="choice-sub">${escapeHtml(noble.spaceIndex === -1 ? t('decision.tieBreak.grayEminenceSpace') : t('decision.tieBreak.aristocratSpace', { num: noble.spaceIndex + 1 }))}</span>
                         </div>
                       </div>
-                      <span class="choice-action">Choose Elector 👑</span>
+                      <span class="choice-action">${escapeHtml(t('decision.tieBreak.chooseElector'))}</span>
                     </button>`;
                   }).join('')
                 : tiedPlayers
                 .map((pIdx) => {
                   const p = data.players[pIdx];
-                  const hex = PLAYER_HEX[p.color];
-                  const tint = PLAYER_BG_TINT[p.color];
+                  const hex = getPlayerHex(data, pIdx, ctx.bgs);
+                  const tint = getPlayerTint(data, pIdx, ctx.bgs);
                   return `
-                    <button class="btn btn-tiebreak-choice btn-choose-tiebreak" data-player="${pIdx}"
-                            style="border-left: 6px solid ${hex}; background: ${tint};">
+                    <button type="button" class="btn btn-tiebreak-choice btn-choose-tiebreak" data-player="${pIdx}"
+                            style="border-inline-start: 6px solid ${hex}; background: ${tint};">
                       <div class="tiebreak-choice-left">
                         <span class="player-dot" style="background: ${hex};"></span>
+                        ${renderPlayerSymbolHtml(pIdx, hex, ctx.colorBlind, ctx.bgs)}
                         <div class="tiebreak-choice-name">
-                          <span class="choice-title">${p.name}</span>
-                          <span class="choice-sub">${p.victoryPoints} VP | $${p.thalers} | ${p.baronsInSupply} Barons in supply</span>
+                          <span class="choice-title">${escapeHtml(p.name)}</span>
+                          <span class="choice-sub">${escapeHtml(t('decision.tieBreak.playerSub', { vp: p.victoryPoints, thalers: p.thalers, barons: p.baronsInSupply }))}</span>
                         </div>
                       </div>
-                      <span class="choice-action">Appoint Elector 👑</span>
+                      <span class="choice-action">${escapeHtml(t('decision.tieBreak.appointElector'))}</span>
                     </button>
                   `;
                 })
@@ -621,8 +664,8 @@ export class ActionsComponent {
               : `
             <div class="waiting-box">
               ${choosingNoble
-                ? `Waiting for Player ${data.players[chosenPlayer]?.color.toUpperCase()} to choose an aristocrat...`
-                : `Waiting for Emperor Player ${data.emperorPlayer + 1} (${data.players[data.emperorPlayer]?.color.toUpperCase()}) to break the tie...`}
+                ? escapeHtml(t('decision.tieBreak.waitingNoble', { name: this.playerLabel(data, chosenPlayer) }))
+                : escapeHtml(t('decision.tieBreak.waitingEmperor', { name: this.playerLabel(data, data.emperorPlayer) }))}
             </div>
           `
           }
@@ -655,18 +698,18 @@ export class ActionsComponent {
     }
   }
 
-  private renderSecretVoteDecision(data: GameData, decision: PendingDecision, activeSeat?: number): void {
-    const voter = activeSeat !== undefined ? activeSeat : decision.activePlayers[0];
+  private renderSecretVoteDecision(data: GameData, decision: PendingDecision, ctx: ViewerRenderContext): void {
+    const voter = ctx.activeSeat !== undefined ? ctx.activeSeat : decision.activePlayers[0];
     const voterPlayer = data.players[voter];
-    const isMyTurn = activeSeat === undefined || decision.activePlayers.includes(activeSeat);
-    const myVoteSubmitted = activeSeat !== undefined && voterPlayer?.vote !== null;
+    const isMyTurn = ctx.activeSeat === undefined || decision.activePlayers.includes(ctx.activeSeat);
+    const myVoteSubmitted = ctx.activeSeat !== undefined && voterPlayer?.vote !== null;
 
     const emp = data.players[data.emperorPlayer];
     const rival = data.players[data.rivalPlayer!];
-    const empHex = PLAYER_HEX[emp.color];
-    const rivalHex = PLAYER_HEX[rival.color];
-    const voterHex = voterPlayer ? PLAYER_HEX[voterPlayer.color] : '#fff';
-    const voterTint = voterPlayer ? PLAYER_BG_TINT[voterPlayer.color] : 'rgba(255,255,255,0.1)';
+    const empHex = getPlayerHex(data, emp.id, ctx.bgs);
+    const rivalHex = getPlayerHex(data, rival.id, ctx.bgs);
+    const voterHex = voterPlayer ? getPlayerHex(data, voterPlayer.id, ctx.bgs) : '#94a3b8';
+    const voterTint = voterPlayer ? getPlayerTint(data, voterPlayer.id, ctx.bgs) : 'rgba(255,255,255,0.1)';
 
     const voteWeights = data.players.map(() => 0);
     for (const electorate of Object.values(data.electorates)) {
@@ -696,56 +739,66 @@ export class ActionsComponent {
       <div class="actions-panel decision-panel election-panel">
         <div class="panel-header">
           <div>
-            <h3>🗳️ Phase VI: Imperial Secret Ballot</h3>
-            <span class="panel-subtitle">A Rival challenges the throne! All electors cast their vote.</span>
+            <h3>${escapeHtml(t('decision.vote.title'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('decision.vote.subtitle'))}</span>
           </div>
         </div>
 
         <div class="decision-content">
           <p class="decision-prompt">
-            The Imperial Throne is contested! Electors cast their votes for their territories.
-            <strong>Back the winning candidate to score +1 Victory Point!</strong>
-            ${data.excommunicatedElectorate ? `<br/><br/><strong>${data.electorates[data.excommunicatedElectorate].name}</strong> is excommunicated; its elector does not vote.` : ''}
-            ${data.churchInfluenceElectorate ? `<br/><br/>Church Influence affects <strong>${data.electorates[data.churchInfluenceElectorate].name}</strong>, adding votes for its elector’s color-matched nobles and knights.` : ''}
+            ${t('decision.vote.prompt')}
+            ${data.excommunicatedElectorate ? `<br/><br/>${t('decision.vote.excommunicated', { electorate: escapeHtml(getElectorateName(data.excommunicatedElectorate)) })}` : ''}
+            ${data.churchInfluenceElectorate ? `<br/><br/>${t('decision.vote.churchInfluence', { electorate: escapeHtml(getElectorateName(data.churchInfluenceElectorate)) })}` : ''}
           </p>
 
           <!-- Candidate matchup cards -->
           <div class="candidates-comparison-panel">
             <div class="candidate-box-panel emp-side" style="border-top: 4px solid ${empHex};">
-              <div class="candidate-role">👑 Reigning Emperor</div>
-              <div class="candidate-title" style="color: ${empHex};">${emp.name}</div>
-              <div class="candidate-sub">${emperorVotes} vote${emperorVotes === 1 ? '' : 's'} to cast</div>
-              <div class="candidate-vp">${emp.victoryPoints} Victory Point${emp.victoryPoints === 1 ? '' : 's'}</div>
+              <div class="candidate-role">${escapeHtml(t('decision.vote.reigningEmperor'))}</div>
+              <div class="candidate-title" style="color: ${empHex};">
+                ${renderPlayerSymbolHtml(emp.id, empHex, ctx.colorBlind, ctx.bgs)}
+                ${escapeHtml(emp.name)}
+              </div>
+              <div class="candidate-sub">${escapeHtml(t(emperorVotes === 1 ? 'decision.vote.votesToCastSingle' : 'decision.vote.votesToCastPlural', { count: emperorVotes }))}</div>
+              <div class="candidate-vp">${escapeHtml(t(emp.victoryPoints === 1 ? 'decision.vote.vpSingle' : 'decision.vote.vpPlural', { count: emp.victoryPoints }))}</div>
             </div>
 
-            <div class="vs-divider-panel">VS</div>
+            <div class="vs-divider-panel">${escapeHtml(t('decision.vote.vs'))}</div>
 
             <div class="candidate-box-panel rival-side" style="border-top: 4px solid ${rivalHex};">
-              <div class="candidate-role">⚔️ Imperial Rival</div>
-              <div class="candidate-title" style="color: ${rivalHex};">${rival.name}</div>
-              <div class="candidate-sub">${rivalVotes} vote${rivalVotes === 1 ? '' : 's'} to cast</div>
-              <div class="candidate-vp">${rival.victoryPoints} Victory Point${rival.victoryPoints === 1 ? '' : 's'}</div>
+              <div class="candidate-role">${escapeHtml(t('decision.vote.imperialRival'))}</div>
+              <div class="candidate-title" style="color: ${rivalHex};">
+                ${renderPlayerSymbolHtml(rival.id, rivalHex, ctx.colorBlind, ctx.bgs)}
+                ${escapeHtml(rival.name)}
+              </div>
+              <div class="candidate-sub">${escapeHtml(t(rivalVotes === 1 ? 'decision.vote.votesToCastSingle' : 'decision.vote.votesToCastPlural', { count: rivalVotes }))}</div>
+              <div class="candidate-vp">${escapeHtml(t(rival.victoryPoints === 1 ? 'decision.vote.vpSingle' : 'decision.vote.vpPlural', { count: rival.victoryPoints }))}</div>
             </div>
           </div>
 
           ${otherVoters.length > 0 ? `
             <div class="voting-power-panel">
-              <span class="sub-label">Other players’ voting power:</span>
+              <span class="sub-label">${escapeHtml(t('decision.vote.otherVoters'))}</span>
               <div class="voting-power-list">
-                ${otherVoters.map(player => `
-                  <div class="voting-power-item" style="border-left-color: ${PLAYER_HEX[player.color]};">
-                    <span>${player.name}</span>
-                    <strong>${voteWeights[player.id]} vote${voteWeights[player.id] === 1 ? '' : 's'}</strong>
+                ${otherVoters.map(player => {
+                  const pHex = getPlayerHex(data, player.id, ctx.bgs);
+                  const count = voteWeights[player.id];
+                  return `
+                  <div class="voting-power-item" style="border-inline-start-color: ${pHex};">
+                    <span>${renderPlayerSymbolHtml(player.id, pHex, ctx.colorBlind, ctx.bgs)} ${escapeHtml(player.name)}</span>
+                    <strong>${escapeHtml(t(count === 1 ? 'decision.vote.voteCountSingle' : 'decision.vote.voteCountPlural', { count }))}</strong>
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
             </div>
           ` : ''}
 
           <!-- Active voter banner -->
-          <div class="voter-badge-banner" style="border-left: 4px solid ${voterHex}; background: ${voterTint};">
+          <div class="voter-badge-banner" style="border-inline-start: 4px solid ${voterHex}; background: ${voterTint};">
             <span class="player-dot" style="background: ${voterHex};"></span>
-            <span>Casting Ballot as: <strong>${voterPlayer?.name ?? `Player ${voter + 1}`}</strong></span>
+            ${voterPlayer ? renderPlayerSymbolHtml(voterPlayer.id, voterHex, ctx.colorBlind, ctx.bgs) : ''}
+            <span>${t('decision.vote.castingAs', { name: escapeHtml(this.playerLabel(data, voter)) })}</span>
           </div>
 
           <!-- Vote buttons -->
@@ -753,26 +806,28 @@ export class ActionsComponent {
             isMyTurn && !myVoteSubmitted
               ? `
             <div class="vote-action-buttons-panel">
-              <button class="btn btn-vote-choice btn-vote-emp btn-cast-vote" data-vote="emperor" style="border-left: 6px solid ${empHex};">
-                <span class="vote-choice-icon">👑</span>
+              <button type="button" class="btn btn-vote-choice btn-vote-emp btn-cast-vote" data-vote="emperor" style="border-inline-start: 6px solid ${empHex};">
+                <span class="vote-choice-icon" aria-hidden="true">👑</span>
                 <div class="vote-choice-text">
-                  <span class="vote-choice-title">Vote for Emperor</span>
-                  <span class="vote-choice-sub">Support ${emp.name}</span>
+                  <span class="vote-choice-title">${escapeHtml(t('decision.vote.voteEmperor'))}</span>
+                  <span class="vote-choice-sub">${escapeHtml(t('decision.vote.support', { name: emp.name }))}</span>
                 </div>
               </button>
 
-              <button class="btn btn-vote-choice btn-vote-rival btn-cast-vote" data-vote="rival" style="border-left: 6px solid ${rivalHex};">
-                <span class="vote-choice-icon">⚔️</span>
+              <button type="button" class="btn btn-vote-choice btn-vote-rival btn-cast-vote" data-vote="rival" style="border-inline-start: 6px solid ${rivalHex};">
+                <span class="vote-choice-icon" aria-hidden="true">⚔️</span>
                 <div class="vote-choice-text">
-                  <span class="vote-choice-title">Vote for Rival</span>
-                  <span class="vote-choice-sub">Support ${rival.name}</span>
+                  <span class="vote-choice-title">${escapeHtml(t('decision.vote.voteRival'))}</span>
+                  <span class="vote-choice-sub">${escapeHtml(t('decision.vote.support', { name: rival.name }))}</span>
                 </div>
               </button>
             </div>
           `
               : `
             <div class="waiting-box">
-              ${myVoteSubmitted ? '✅ Your secret vote has been cast. Waiting for other electors...' : `Waiting for ${voterPlayer?.name ?? `Player ${voter + 1}`} to vote...`}
+              ${myVoteSubmitted
+                ? escapeHtml(t('decision.vote.castDone'))
+                : escapeHtml(t('decision.vote.waiting', { name: this.playerLabel(data, voter) }))}
             </div>
           `
           }
@@ -793,45 +848,45 @@ export class ActionsComponent {
     }
   }
 
-  private renderElectionCardDecision(data: GameData, decision: PendingDecision, activeSeat?: number): void {
+  private renderElectionCardDecision(data: GameData, decision: PendingDecision, ctx: ViewerRenderContext): void {
     const owner = decision.activePlayers[0];
-    const isMyTurn = activeSeat === undefined || decision.activePlayers.includes(activeSeat);
+    const isMyTurn = ctx.activeSeat === undefined || decision.activePlayers.includes(ctx.activeSeat);
     const choices = decision.data?.choices as { cardId: 'church_influence' | 'excommunication'; owner: number; electorateIds: ElectorateId[] }[];
     const index = decision.data?.index as number;
     const choice = choices?.[index];
-    const cardName = choice?.cardId === 'church_influence' ? 'Church Influence' : 'Excommunication';
-    const chosenElectorates = (decision.data?.chosenElectorates as ElectorateId[] | undefined) ?? [];
-    const targetIds = (choice?.electorateIds ?? []).filter(id => {
-      if (chosenElectorates.includes(id)) return false;
-      return true;
-    });
-    const targets = targetIds.map(id => data.electorates[id]).filter(Boolean);
     const isChurchInfluence = choice?.cardId === 'church_influence';
+    const cardName = getCardUIData(isChurchInfluence ? 'church_influence' : 'excommunication').name;
+    const chosenElectorates = (decision.data?.chosenElectorates as ElectorateId[] | undefined) ?? [];
+    const targetIds = (choice?.electorateIds ?? []).filter(id => !chosenElectorates.includes(id));
+    const targets = targetIds.map(id => data.electorates[id]).filter(Boolean);
+    const ownerName = this.playerLabel(data, owner);
+
+    const basePrompt = isChurchInfluence
+      ? t('decision.electionCard.churchPrompt') + (data.players.length === 2 ? t('decision.electionCard.church2pNote') : '')
+      : t('decision.electionCard.excommPrompt') + (data.players.length === 2 ? t('decision.electionCard.excomm2pNote') : '');
 
     this.container.innerHTML = `
       <div class="actions-panel decision-panel election-panel">
         <div class="panel-header">
           <div>
-            <h3>${isChurchInfluence ? '✝ Church Influence' : '✝ Excommunication'}</h3>
-            <span class="panel-subtitle">${data.players[owner]?.name ?? `Player ${owner + 1}`} must choose before the Imperial Election.</span>
+            <h3>${escapeHtml(isChurchInfluence ? t('decision.electionCard.churchTitle') : t('decision.electionCard.excommTitle'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('decision.electionCard.subtitle', { name: ownerName }))}</span>
           </div>
         </div>
         <div class="decision-content">
-          <p class="decision-prompt">${isChurchInfluence
-          ? `Choose an Archdiocese. Each matching-color aristocrat and knight there will add a vote for its elector’s owner. If it has no elector, the card has no effect.${data.players.length === 2 ? ' With 2 players, a card need not be used, so your opponent’s Archdioceses are not offered.' : ''}`
-            : `Choose a secular electorate. Its elector will be excluded from this election. If it has no elector, the card has no effect.${data.players.length === 2 ? ' With 2 players, a card need not be used, so your own Electors are not offered.' : ''}`}
-            ${choices.length > 1 ? '<br/><br/>Choices are made clockwise from the current Emperor. Each card must affect a different electorate.' : ''}
+          <p class="decision-prompt">${escapeHtml(basePrompt)}
+            ${choices.length > 1 ? `<br/><br/>${escapeHtml(t('decision.electionCard.multiChoiceNote'))}` : ''}
           </p>
           ${isMyTurn ? `
             <div class="excommunication-target-list">
               ${targets.map(elect => `
-                <button class="btn btn-outline-primary btn-excommunication-target btn-election-card-target" data-electorate="${elect.id}">
-                  <span>${elect.name}</span>
-                  <small>${elect.elector ? data.players[elect.elector.player].name : 'No elector'}</small>
+                <button type="button" class="btn btn-outline-primary btn-excommunication-target btn-election-card-target" data-electorate="${elect.id}">
+                  <span>${escapeHtml(getElectorateName(elect.id))}</span>
+                  <small>${escapeHtml(elect.elector ? data.players[elect.elector.player].name : t('decision.electionCard.noElector'))}</small>
                 </button>
               `).join('')}
             </div>
-          ` : `<div class="waiting-box">Waiting for ${data.players[owner]?.name ?? `Player ${owner + 1}`} to choose an electorate for ${cardName}...</div>`}
+          ` : `<div class="waiting-box">${escapeHtml(t('decision.electionCard.waiting', { name: ownerName, card: cardName }))}</div>`}
         </div>
       </div>
     `;
@@ -848,49 +903,54 @@ export class ActionsComponent {
     }
   }
 
-  private renderEmperorSuccessionDecision(data: GameData, decision: PendingDecision, activeSeat?: number): void {
+  private renderEmperorSuccessionDecision(data: GameData, decision: PendingDecision, ctx: ViewerRenderContext): void {
     const emperor = decision.activePlayers[0];
-    const isMyTurn = activeSeat === undefined || decision.activePlayers.includes(activeSeat);
+    const isMyTurn = ctx.activeSeat === undefined || decision.activePlayers.includes(ctx.activeSeat);
     this.container.innerHTML = `
       <div class="actions-panel decision-panel">
         <div class="panel-header">
           <div>
-            <h3>👑 Choose a Successor</h3>
-            <span class="panel-subtitle">The Emperor has died of old age.</span>
+            <h3>${escapeHtml(t('decision.succession.title'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('decision.succession.subtitle'))}</span>
           </div>
         </div>
         <div class="decision-content">
-          <p class="decision-prompt">${isMyTurn
-            ? 'Select one of your highlighted aristocrats on the board to take the throne. Electors cannot be chosen, and the aristocrat keeps their current life stage.'
-            : `Waiting for ${data.players[emperor]?.name ?? `Player ${emperor + 1}`} to choose an aristocrat for the throne...`}</p>
+          <p class="decision-prompt">${escapeHtml(isMyTurn
+            ? t('decision.succession.promptMine')
+            : t('decision.succession.waiting', { name: this.playerLabel(data, emperor) }))}</p>
         </div>
       </div>
     `;
   }
 
-  private renderDethronedEmperorDecision(data: GameData, decision: PendingDecision, activeSeat?: number): void {
+  private renderDethronedEmperorDecision(data: GameData, decision: PendingDecision, ctx: ViewerRenderContext): void {
     const player = decision.activePlayers[0];
-    const isMyTurn = activeSeat === undefined || decision.activePlayers.includes(activeSeat);
+    const isMyTurn = ctx.activeSeat === undefined || decision.activePlayers.includes(ctx.activeSeat);
     const noble = decision.data?.noble as Aristocrat | undefined;
-    const nobleStatus = noble ? `${noble.age}-year-old ${noble.side === 'couple' ? 'married Couple' : 'Baron'}` : 'former Emperor';
+    const nobleStatus = noble
+      ? t('common.yearOldNoble', {
+          age: noble.age,
+          kind: noble.side === 'couple' ? t('common.marriedCouple') : t('common.baron')
+        })
+      : t('common.formerEmperor');
     this.container.innerHTML = `
       <div class="actions-panel decision-panel">
         <div class="panel-header">
           <div>
-            <h3>👑 Move the Former Emperor (${nobleStatus})</h3>
-            <span class="panel-subtitle">The new Emperor has chosen a noble for the throne.</span>
+            <h3>${escapeHtml(t('decision.dethroned.title', { nobleStatus }))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('decision.dethroned.subtitle'))}</span>
           </div>
         </div>
         <div class="decision-content">
-          <p class="decision-prompt">${isMyTurn
-            ? `Choose an electorate and space for your ${nobleStatus} former Emperor to move to.`
-            : `Waiting for ${data.players[player]?.name ?? `Player ${player + 1}`} to choose an electorate...`}</p>
+          <p class="decision-prompt">${escapeHtml(isMyTurn
+            ? t('decision.dethroned.promptMine', { nobleStatus })
+            : t('decision.dethroned.waiting', { name: this.playerLabel(data, player) }))}</p>
         </div>
       </div>
     `;
   }
 
-  private renderMarriageDecision(data: GameData, decision: PendingDecision, activeSeat?: number): void {
+  private renderMarriageDecision(data: GameData, decision: PendingDecision, ctx: ViewerRenderContext): void {
     const isRespondStep = decision.data?.step === 'respond';
 
     if (isRespondStep) {
@@ -899,62 +959,67 @@ export class ActionsComponent {
       const electorateId = decision.data?.electorate as ElectorateId;
 
       const proposer = data.players[proposingPlayerId];
-      const targetPlayer = data.players[targetPlayerId];
-      const proposerHex = proposer ? PLAYER_HEX[proposer.color] : '#fff';
-      const proposerTint = proposer ? PLAYER_BG_TINT[proposer.color] : 'rgba(255,255,255,0.1)';
-      const eName = data.electorates[electorateId]?.name || electorateId;
+      const proposerName = this.playerLabel(data, proposingPlayerId);
+      const targetName = this.playerLabel(data, targetPlayerId);
+      const proposerHex = proposer ? getPlayerHex(data, proposingPlayerId, ctx.bgs) : '#94a3b8';
+      const proposerTint = proposer ? getPlayerTint(data, proposingPlayerId, ctx.bgs) : 'rgba(255,255,255,0.1)';
+      const eName = getElectorateName(electorateId);
       const targetBaron = data.electorates[electorateId]?.aristocratSpaces[decision.data?.spaceIndex as number];
       const baronAge = targetBaron && 'side' in targetBaron ? targetBaron.age : undefined;
+      const baronLabel = baronAge === undefined
+        ? t('common.baron')
+        : t('common.yearOldNoble', { age: baronAge, kind: t('common.baron') });
 
-      const isMyTurn = activeSeat === undefined || activeSeat === targetPlayerId;
+      const isMyTurn = ctx.activeSeat === undefined || ctx.activeSeat === targetPlayerId;
 
       this.container.innerHTML = `
         <div class="actions-panel decision-panel marriage-panel">
           <div class="panel-header">
             <div>
-              <h3>💍 Phase III: Royal Marriage Proposal</h3>
-              <span class="panel-subtitle">An imperial marriage proposal has arrived!</span>
+              <h3>${escapeHtml(t('decision.marriage.respondTitle'))}</h3>
+              <span class="panel-subtitle">${escapeHtml(t('decision.marriage.respondSubtitle'))}</span>
             </div>
           </div>
 
           <div class="decision-content">
-            <div class="marriage-proposer-card" style="border-left: 4px solid ${proposerHex}; background: ${proposerTint};">
+            <div class="marriage-proposer-card" style="border-inline-start: 4px solid ${proposerHex}; background: ${proposerTint};">
               <span class="player-dot" style="background: ${proposerHex};"></span>
-              <span>Proposed by: <strong>${proposer?.name ?? `Player ${proposingPlayerId + 1}`} ${proposer?.victoryPoints ?? 0} VP</strong></span>
+              ${proposer ? renderPlayerSymbolHtml(proposer.id, proposerHex, ctx.colorBlind, ctx.bgs) : ''}
+              <span>${t('decision.marriage.proposedBy', { name: escapeHtml(proposerName), vp: proposer?.victoryPoints ?? 0 })}</span>
             </div>
 
             <p class="decision-prompt">
-              Player ${proposingPlayerId + 1} proposes to marry their Daughter to your <strong>${baronAge === undefined ? 'Baron' : `${baronAge}-year-old Baron`} in ${eName}</strong>!
-              <br/><br/>
-              • <strong>Accept:</strong> Your Baron flips to a <strong>Couple</strong> (doubling its power to 2 PP in ${eName}). Player ${proposingPlayerId + 1} gains <strong>+1 VP</strong>.
-              <br/>
-              • <strong>Decline:</strong> Proposal is rejected. The Daughter enters a convent and Player ${proposingPlayerId + 1} receives <strong>+$1</strong>.
+              ${t('decision.marriage.respondPrompt', {
+                proposer: escapeHtml(proposerName),
+                baron: escapeHtml(baronLabel),
+                electorate: escapeHtml(eName)
+              })}
             </p>
 
             ${
               isMyTurn
                 ? `
               <div class="marriage-action-buttons">
-                <button class="btn btn-marriage-choice btn-marriage-accept">
-                  <span class="marriage-choice-icon">💍</span>
+                <button type="button" class="btn btn-marriage-choice btn-marriage-accept">
+                  <span class="marriage-choice-icon" aria-hidden="true">💍</span>
                   <div class="marriage-choice-text">
-                    <span class="choice-title">Accept Marriage Offer</span>
-                    <span class="choice-sub">Flip your Baron to a Couple (2 PP) in ${eName}</span>
+                    <span class="choice-title">${escapeHtml(t('decision.marriage.acceptTitle'))}</span>
+                    <span class="choice-sub">${escapeHtml(t('decision.marriage.acceptSub', { electorate: eName }))}</span>
                   </div>
                 </button>
 
-                <button class="btn btn-marriage-choice btn-marriage-decline">
-                  <span class="marriage-choice-icon">❌</span>
+                <button type="button" class="btn btn-marriage-choice btn-marriage-decline">
+                  <span class="marriage-choice-icon" aria-hidden="true">❌</span>
                   <div class="marriage-choice-text">
-                    <span class="choice-title">Decline Proposal</span>
-                    <span class="choice-sub">Reject the offer (daughter goes to convent)</span>
+                    <span class="choice-title">${escapeHtml(t('decision.marriage.declineTitle'))}</span>
+                    <span class="choice-sub">${escapeHtml(t('decision.marriage.declineSub'))}</span>
                   </div>
                 </button>
               </div>
             `
                 : `
               <div class="waiting-box">
-                Waiting for Player ${targetPlayerId + 1} (${targetPlayer?.color.toUpperCase()}) to accept or decline the marriage proposal...
+                ${escapeHtml(t('decision.marriage.waitingResponse', { name: targetName }))}
               </div>
             `
             }
@@ -978,11 +1043,11 @@ export class ActionsComponent {
     // Step 1: Propose or send to convent
     const activePlayerId = decision.activePlayers[0];
     const activePlayer = data.players[activePlayerId];
-    const playerHex = activePlayer ? PLAYER_HEX[activePlayer.color] : '#fff';
-    const playerTint = activePlayer ? PLAYER_BG_TINT[activePlayer.color] : 'rgba(255,255,255,0.1)';
-    const isMyTurn = activeSeat === undefined || decision.activePlayers.includes(activeSeat);
+    const activePlayerName = this.playerLabel(data, activePlayerId);
+    const playerHex = activePlayer ? getPlayerHex(data, activePlayerId, ctx.bgs) : '#94a3b8';
+    const playerTint = activePlayer ? getPlayerTint(data, activePlayerId, ctx.bgs) : 'rgba(255,255,255,0.1)';
+    const isMyTurn = ctx.activeSeat === undefined || decision.activePlayers.includes(ctx.activeSeat);
 
-    // Find all eligible opponent Barons across electorates
     const eligibleBarons: { electorateId: ElectorateId; spaceIndex: number; noble: Aristocrat }[] = [];
     for (const [eId, electorate] of Object.entries(data.electorates) as [ElectorateId, GameData['electorates'][ElectorateId]][]) {
       if (electorate.isClosed) continue;
@@ -1001,40 +1066,37 @@ export class ActionsComponent {
       <div class="actions-panel decision-panel marriage-panel">
         <div class="panel-header">
           <div>
-            <h3>💍 Phase III: Royal Daughter</h3>
-            <span class="panel-subtitle">Propose marriage or send to a convent</span>
+            <h3>${escapeHtml(t('decision.marriage.daughterTitle'))}</h3>
+            <span class="panel-subtitle">${escapeHtml(t('decision.marriage.daughterSubtitle'))}</span>
           </div>
         </div>
 
         <div class="decision-content">
-          <div class="marriage-proposer-card" style="border-left: 4px solid ${playerHex}; background: ${playerTint};">
+          <div class="marriage-proposer-card" style="border-inline-start: 4px solid ${playerHex}; background: ${playerTint};">
             <span class="player-dot" style="background: ${playerHex};"></span>
-            <span>Active Dynasty: <strong>${activePlayer?.name ?? `Player ${activePlayerId + 1}`}</strong></span>
+            ${activePlayer ? renderPlayerSymbolHtml(activePlayer.id, playerHex, ctx.colorBlind, ctx.bgs) : ''}
+            <span>${t('decision.marriage.activeDynasty', { name: escapeHtml(activePlayerName) })}</span>
           </div>
 
           <p class="decision-prompt">
-            A Daughter has been born to your dynasty!
-            <br/><br/>
-            • <strong>Propose Marriage:</strong> Click on an opponent's Baron on the board (highlighted in gold) or from the list below. If accepted, you gain <strong>+1 VP</strong> and their Baron becomes a Couple.
-            <br/>
-            • <strong>Convent:</strong> Send her to a convent to collect <strong>+$1</strong> immediately.
+            ${t('decision.marriage.daughterPrompt')}
           </p>
 
           ${
             isMyTurn
               ? `
             <div class="marriage-action-buttons">
-              <button class="btn btn-marriage-choice btn-convent-action">
-                <span class="marriage-choice-icon">⛪</span>
+              <button type="button" class="btn btn-marriage-choice btn-convent-action">
+                <span class="marriage-choice-icon" aria-hidden="true">⛪</span>
                 <div class="marriage-choice-text">
-                  <span class="choice-title">Send Daughter to Convent</span>
-                  <span class="choice-sub">Gain +$1 (current: $${activePlayer.thalers}/${thalerCap(activePlayer)})</span>
+                  <span class="choice-title">${escapeHtml(t('decision.marriage.conventTitle'))}</span>
+                  <span class="choice-sub">${escapeHtml(t('decision.marriage.conventSub', { thalers: activePlayer.thalers, cap: thalerCap(activePlayer) }))}</span>
                 </div>
               </button>
             </div>
 
             <div class="eligible-barons-section">
-              <h4 class="sub-section-title">Eligible Opponent Barons on the Board:</h4>
+              <h4 class="sub-section-title">${escapeHtml(t('decision.marriage.eligibleBaronsTitle'))}</h4>
               ${
                 eligibleBarons.length > 0
                   ? `
@@ -1042,34 +1104,37 @@ export class ActionsComponent {
                   ${eligibleBarons
                     .map((item) => {
                       const opponent = data.players[item.noble.player];
-                      const oppHex = opponent ? PLAYER_HEX[opponent.color] : '#fff';
-                      const eShort = ELECTORATE_SHORT_NAMES[item.electorateId] || item.electorateId;
+                      const oppHex = opponent ? getPlayerHex(data, opponent.id, ctx.bgs) : '#94a3b8';
+                      const eShort = getElectorateShortName(item.electorateId);
                       return `
-                      <button class="btn btn-propose-target"
+                      <button type="button" class="btn btn-propose-target"
                               data-electorate="${item.electorateId}"
                               data-space="${item.spaceIndex}"
                               data-target="${item.noble.player}"
-                              style="border-left: 4px solid ${oppHex};">
+                              style="border-inline-start: 4px solid ${oppHex};">
                         <div class="baron-target-info">
-                          <span class="baron-loc">🏰 ${eShort}</span>
-                          <span class="baron-owner" style="color: ${oppHex};">${opponent.name}</span>
-                          <span class="baron-vp">${opponent.victoryPoints} VP</span>
-                          <span class="baron-age">Age ${item.noble.age}</span>
+                          <span class="baron-loc">🏰 ${escapeHtml(eShort)}</span>
+                          <span class="baron-owner" style="color: ${oppHex};">
+                            ${renderPlayerSymbolHtml(opponent.id, oppHex, ctx.colorBlind, ctx.bgs)}
+                            ${escapeHtml(opponent.name)}
+                          </span>
+                          <span class="baron-vp">${opponent.victoryPoints} ${escapeHtml(t('common.vpShort'))}</span>
+                          <span class="baron-age">${escapeHtml(t('common.ageLabel', { age: item.noble.age }))}</span>
                         </div>
-                        <span class="propose-badge">Propose 💍</span>
+                        <span class="propose-badge">${escapeHtml(t('decision.marriage.proposeButton'))}</span>
                       </button>
                     `;
                     })
                     .join('')}
                 </div>
               `
-                  : `<div class="none-text">No opponent Barons currently on the board.</div>`
+                  : `<div class="none-text">${escapeHtml(t('decision.marriage.noOpponentBarons'))}</div>`
               }
             </div>
           `
               : `
             <div class="waiting-box">
-              Waiting for Player ${activePlayerId + 1} (${activePlayer?.color.toUpperCase()}) to choose between marriage proposal and convent...
+              ${escapeHtml(t('decision.marriage.waitingChoice', { name: activePlayerName }))}
             </div>
           `
           }

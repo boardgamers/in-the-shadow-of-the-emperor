@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { choosePhase3Move, choosePhase4Move } = await import('../../viewer/src/bot.js');
+import { choosePhase3Move, choosePhase4Move } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData } from '../../viewer/src/types.js';
+import type { GameData } from '../src/types.js';
 
 function emptyBoard(players: number, seed: string): GameData {
   const data: GameData = init(players, [], {}, seed) as any;
@@ -104,7 +98,11 @@ describe('Bot: 2-player Doctor priority', () => {
   });
 
   it('with 4 players, the Doctor keeps its lower priority (sometimes Indulgence)', () => {
-    const picks = new Set(Array.from({ length: 60 }, () => (choosePhase4Move(choice(4), 0) as any).cardId));
+    const picks = new Set(Array.from({ length: 60 }, (_, i) => {
+      const d = choice(4);
+      d.seed = `test-two-player-doctor-${i}`;
+      return (choosePhase4Move(d, 0) as any).cardId;
+    }));
     expect(picks).toEqual(new Set(['doctor', 'indulgence']));
   });
 });

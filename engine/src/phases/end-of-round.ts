@@ -9,10 +9,17 @@ import { addLog, joinNames, standings } from '../log.js';
 export function executeEndOfRound(data: GameData): void {
   // 1. Transfer current-round action cards to in-play for descendants in next round
   for (const player of data.players) {
-    player.actionCardsInPlay = [...player.actionCardsUsedThisRound];
-    player.actionCardsUsedThisRound = [];
-    player.hasPassedActionPhase = false;
-    player.vote = null;
+    if (player.dropped) {
+      player.actionCardsInPlay = [];
+      player.actionCardsUsedThisRound = [];
+      player.hasPassedActionPhase = true;
+      player.vote = null;
+    } else {
+      player.actionCardsInPlay = [...player.actionCardsUsedThisRound];
+      player.actionCardsUsedThisRound = [];
+      player.hasPassedActionPhase = false;
+      player.vote = null;
+    }
   }
 
   // 2. Reset electorate privilege usage

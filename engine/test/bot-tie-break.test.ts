@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { choosePhase5Move } = await import('../../viewer/src/bot.js');
+import { choosePhase5Move } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData } from '../../viewer/src/types.js';
+import type { GameData } from '../src/types.js';
 
 /** Emperor (3) must break a tie in Trier between players 1 and 2. */
 function trierTie(): GameData {

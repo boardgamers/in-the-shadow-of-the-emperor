@@ -1,14 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
-(globalThis as any).window = globalThis;
-(globalThis as any).document = {
-  createElement: () => ({ className: '', style: {} }),
-  head: { appendChild: () => {} }
-};
-
-const { choosePhase4Move } = await import('../../viewer/src/bot.js');
+import { choosePhase4Move } from '../src/bot.js';
 import { init } from '../src/index.js';
-import type { GameData, Move } from '../../viewer/src/types.js';
+import type { GameData, Move } from '../src/types.js';
 
 /** Phase IV with player 0 to act, rich, and holding the Rhein and Brandenburg Elector seats. */
 function actionTurn(): GameData {

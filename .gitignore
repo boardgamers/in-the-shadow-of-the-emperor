@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 dist-app/
+release/
 *.tgz
 
 # Logs and local secrets
