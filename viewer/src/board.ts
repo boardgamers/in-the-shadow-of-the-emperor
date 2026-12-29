@@ -367,31 +367,28 @@ export class BoardRenderer {
         const player = data.players[entry.player];
         const hex = getPlayerHex(data, entry.player, this.renderOptions.bgs);
         const symbol = renderPlayerSymbolHtml(entry.player, hex, colorBlind, this.renderOptions.bgs);
-        const parts: string[] = [];
-        if (entry.details.couples > 0) {
-          parts.push(
-            t('board.power.couples', { count: entry.details.couples, pts: entry.details.couples * 2 })
-          );
-        }
-        if (entry.details.barons > 0) {
-          parts.push(t('board.power.barons', { count: entry.details.barons, pts: entry.details.barons }));
-        }
-        if (entry.details.knights > 0) {
-          parts.push(
-            t('board.power.knights', { count: entry.details.knights, pts: entry.details.knights })
-          );
-        }
-        if (entry.details.cities > 0) {
-          parts.push(t('board.power.cities', { count: entry.details.cities, pts: entry.details.cities }));
-        }
-        if (entry.details.empireCities > 0) {
-          parts.push(
-            t('board.power.empireCities', {
-              count: entry.details.empireCities,
-              pts: entry.details.empireCities
-            })
-          );
-        }
+        const items: { label: string; pts: number }[] = [];
+        const pushItem = (count: number, key: MessageKey, ptsEach = 1) => {
+          if (count <= 0) return;
+          const name = t(key);
+          items.push({ label: count > 1 ? `${count} × ${name}` : name, pts: count * ptsEach });
+        };
+        pushItem(entry.details.couples, 'board.power.couples', 2);
+        pushItem(entry.details.barons, 'board.power.barons', 1);
+        pushItem(entry.details.knights, 'board.power.knights', 1);
+        pushItem(entry.details.cities, 'board.power.cities', 1);
+        pushItem(entry.details.empireCities, 'board.power.empireCities', 1);
+
+        const itemsHtml = items
+          .map(
+            (item) => `
+              <li class="tooltip-power-item">
+                <span>${escapeHtml(item.label)}</span>
+                <span class="tooltip-power-item-pts">+${item.pts}</span>
+              </li>
+            `
+          )
+          .join('');
         const playerName = player?.name ?? t('common.playerFallback', { num: entry.player + 1 });
         return `
           <li class="tooltip-power-row">
@@ -401,7 +398,7 @@ export class BoardRenderer {
               <span class="tooltip-power-name">${escapeHtml(playerName)}</span>
               <strong class="tooltip-power-total">${escapeHtml(t('board.power.points', { points: entry.points }))}</strong>
             </div>
-            <div class="tooltip-power-detail">${escapeHtml(parts.join(' · '))}</div>
+            <ul class="tooltip-power-details">${itemsHtml}</ul>
           </li>
         `;
       })

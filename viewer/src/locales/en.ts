@@ -80,11 +80,11 @@ export const EN_MESSAGES = {
   'board.region.emperorRound': 'Round {num} Emperor Action',
   'board.power.title': '{electorate} — Power Points',
   'board.power.points': '{points} PP',
-  'board.power.couples': '{count} × Couple ({pts})',
-  'board.power.barons': '{count} × Baron ({pts})',
-  'board.power.knights': '{count} × Knight ({pts})',
-  'board.power.cities': '{count} × City ({pts})',
-  'board.power.empireCities': '{count} × Imperial City ({pts})',
+  'board.power.couples': 'Couple',
+  'board.power.barons': 'Baron',
+  'board.power.knights': 'Knight',
+  'board.power.cities': 'City',
+  'board.power.empireCities': 'Imperial City',
   'board.power.tieNote': 'Tie — Emperor {name} breaks ties',
 
   // Electorate Names
