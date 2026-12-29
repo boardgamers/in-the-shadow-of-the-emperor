@@ -844,6 +844,173 @@
   stroke-width: 3;
 }
 
+.itsote-app .space-polygon.is-context-selected {
+  fill: rgba(250, 204, 21, 0.22) !important;
+  stroke: #fde047 !important;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+/* Contextual Phase IV board-action popover */
+.itsote-app .board-action-menu {
+  position: absolute;
+  z-index: 520;
+  min-width: 225px;
+  max-width: 295px;
+  background: var(--tooltip-bg);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 11px;
+  padding: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 16px rgba(234, 179, 8, 0.16);
+  backdrop-filter: blur(6px);
+  animation: itsoteMenuPop 0.12s ease-out;
+}
+
+@keyframes itsoteMenuPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.itsote-app .board-action-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 7px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.itsote-app .board-action-menu-title {
+  color: var(--tooltip-title);
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.itsote-app .board-action-menu-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  line-height: 1;
+}
+
+.itsote-app .board-action-menu-close:hover {
+  color: var(--text-strong);
+  background: var(--bg-inset-soft);
+}
+
+.itsote-app .board-action-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.itsote-app .board-action-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-inline-start-width: 4px;
+  background: var(--bg-surface-elevated);
+  color: var(--text-strong);
+  font-family: inherit;
+  font-size: 0.83rem;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.itsote-app .board-action-item:hover {
+  background: var(--bg-input);
+  border-color: var(--border-gold);
+  transform: translateY(-1px);
+}
+
+.itsote-app .board-action-item.tone-blue {
+  border-inline-start-color: #3b82f6;
+}
+
+.itsote-app .board-action-item.tone-pink {
+  border-inline-start-color: #ec4899;
+}
+
+.itsote-app .board-action-item.tone-neutral {
+  border-inline-start-color: #94a3b8;
+}
+
+.itsote-app .board-action-item.tone-privilege {
+  border-inline-start-color: #eab308;
+  background: rgba(234, 179, 8, 0.12);
+}
+
+.itsote-app .board-action-item.tone-privilege:hover {
+  background: rgba(234, 179, 8, 0.22);
+}
+
+.itsote-app .board-action-icon {
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.itsote-app .board-action-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.itsote-app .board-action-label {
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.itsote-app .board-action-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--tooltip-desc);
+}
+
+.itsote-app .board-action-cost {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 0.76rem;
+  color: var(--thaler-color);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 2px 7px;
+  flex-shrink: 0;
+}
+
+.itsote-app .board-action-item.tone-privilege .board-action-cost {
+  color: #111827;
+  background: var(--gold-primary);
+  border-color: var(--gold-primary);
+}
+
+@media (max-width: 900px) {
+  .itsote-app .board-action-item {
+    min-height: 40px;
+  }
+}
+
 .itsote-app .piece-selection-glow {
   fill: rgba(168, 85, 247, 0.3);
   stroke: #c084fc;

@@ -10,6 +10,7 @@ import {
 import { resolveViewerAssetUrl } from './asset-url.js';
 import baronTowerUrl from './assets/baron-tower.png';
 import coupleTowersUrl from './assets/couple-towers.png';
+import type { BoardContextAction } from './board-context-actions.js';
 import { attachBoardZoom, type BoardZoomControls } from './board-zoom.js';
 import {
   getColorName,
@@ -95,11 +96,15 @@ export class BoardRenderer {
   private imgEl!: HTMLImageElement;
   private svgEl!: SVGSVGElement;
   private tooltipEl!: HTMLElement;
+  private actionMenuEl!: HTMLElement;
   private zoomControls!: BoardZoomControls;
   private selectableSpaces: Map<string, SpaceSelectionTarget> = new Map();
   private onSpaceClick?: SpaceClickHandler;
   private privilegeTriggers: Set<ElectorateId> = new Set();
   private onPrivilegeClick?: (electorateId: ElectorateId) => void;
+  private contextActionProvider?: (region: RegionData) => BoardContextAction[];
+  private onContextActionExecute?: (action: BoardContextAction) => void;
+  private contextMenuRegionId: string | null = null;
   private currentState?: GameData;
   private renderOptions: BoardRenderOptions = {};
   private phaseTooltipTimer?: number;
@@ -108,23 +113,35 @@ export class BoardRenderer {
   private phaseTooltipClosedAt = -Infinity;
   private pinnedRegionId: string | null = null;
   private docClickHandler: (event: MouseEvent) => void;
+  private docKeyHandler: (event: KeyboardEvent) => void;
 
   constructor(container: HTMLElement) {
     this.container = container;
     this.docClickHandler = (event: MouseEvent) => {
-      if (!this.pinnedRegionId) return;
-      if (!this.boardWrapper.contains(event.target as Node)) {
+      const node = event.target as Node;
+      if (this.contextMenuRegionId && !this.actionMenuEl.contains(node)) {
+        this.closeContextMenu();
+      }
+      if (this.pinnedRegionId && !this.boardWrapper.contains(node)) {
         this.pinnedRegionId = null;
         this.hideTooltip();
       }
     };
+    this.docKeyHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.contextMenuRegionId) {
+        this.closeContextMenu();
+      }
+    };
     this.createDom();
     document.addEventListener('click', this.docClickHandler);
+    document.addEventListener('keydown', this.docKeyHandler);
   }
 
   public destroy(): void {
     this.cancelPhaseTooltip();
+    this.closeContextMenu();
     document.removeEventListener('click', this.docClickHandler);
+    document.removeEventListener('keydown', this.docKeyHandler);
   }
 
   private createDom(): void {
@@ -156,12 +173,18 @@ export class BoardRenderer {
     this.tooltipEl.className = 'board-tooltip';
     this.tooltipEl.style.display = 'none';
 
-    // Only the canvas is zoomed; the tooltip stays outside it to keep its normal size.
+    // Contextual Phase IV board-action popover
+    this.actionMenuEl = document.createElement('div');
+    this.actionMenuEl.className = 'board-action-menu';
+    this.actionMenuEl.setAttribute('role', 'menu');
+    this.actionMenuEl.style.display = 'none';
+
+    // Only the canvas is zoomed; tooltip & action menu stay outside it to keep normal size.
     const canvas = document.createElement('div');
     canvas.className = 'board-canvas';
     canvas.append(img, svg);
 
-    boardWrapper.append(canvas, this.tooltipEl);
+    boardWrapper.append(canvas, this.tooltipEl, this.actionMenuEl);
     this.zoomControls = attachBoardZoom(boardWrapper, canvas);
     this.container.append(boardWrapper, this.zoomControls.toolbar);
   }
@@ -451,12 +474,118 @@ export class BoardRenderer {
   }
 
   public setSelectableSpaces(spaces: SpaceSelectionTarget[], onSelect: SpaceClickHandler): void {
+    this.closeContextMenu();
     this.selectableSpaces.clear();
     for (const space of spaces) {
       this.selectableSpaces.set(space.id, space);
     }
     this.onSpaceClick = onSelect;
     this.updateHighlights();
+  }
+
+  public setContextActionHandler(
+    provider?: (region: RegionData) => BoardContextAction[],
+    onExecute?: (action: BoardContextAction) => void
+  ): void {
+    this.contextActionProvider = provider;
+    this.onContextActionExecute = onExecute;
+    if (!provider) {
+      this.closeContextMenu();
+    }
+  }
+
+  public closeContextMenu(): void {
+    if (this.contextMenuRegionId) {
+      this.svgEl
+        ?.querySelectorAll('.space-polygon.is-context-selected')
+        .forEach((el) => el.classList.remove('is-context-selected'));
+    }
+    this.contextMenuRegionId = null;
+    if (this.actionMenuEl) {
+      this.actionMenuEl.style.display = 'none';
+      this.actionMenuEl.innerHTML = '';
+    }
+  }
+
+  private openContextMenu(region: RegionData, actions: BoardContextAction[], e: MouseEvent): void {
+    this.closeContextMenu();
+    this.pinnedRegionId = null;
+    this.hideTooltip();
+    this.contextMenuRegionId = region.id;
+
+    const poly = this.svgEl.querySelector<SVGPolygonElement>(
+      `.space-polygon[data-region-id="${region.id}"]`
+    );
+    poly?.classList.add('is-context-selected');
+
+    const title = this.getLocalizedRegionName(region);
+    this.actionMenuEl.innerHTML = `
+      <div class="board-action-menu-header">
+        <span class="board-action-menu-title">${escapeHtml(title)}</span>
+        <button type="button" class="board-action-menu-close" aria-label="${escapeHtml(t('board.menu.close'))}" title="${escapeHtml(t('board.menu.close'))}">✕</button>
+      </div>
+      <div class="board-action-menu-list">
+        ${actions
+          .map(
+            (action, idx) => `
+          <button type="button" role="menuitem" class="board-action-item tone-${action.tone}" data-action-idx="${idx}">
+            <span class="board-action-icon" aria-hidden="true">${action.icon}</span>
+            <span class="board-action-main">
+              <span class="board-action-label">${escapeHtml(action.label)}</span>
+              ${action.badge ? `<span class="board-action-badge">${escapeHtml(action.badge)}</span>` : ''}
+            </span>
+            <span class="board-action-cost">${escapeHtml(action.costLabel)}</span>
+          </button>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+
+    this.actionMenuEl.style.display = 'block';
+
+    // Position beside click, clamped inside both viewport and board wrapper
+    const wrapperBounds = this.boardWrapper.getBoundingClientRect();
+    const menuWidth = this.actionMenuEl.offsetWidth || 240;
+    const menuHeight = this.actionMenuEl.offsetHeight || 160;
+    const margin = 10;
+
+    let clientX = e.clientX + 14;
+    let clientY = e.clientY - 12;
+    if (clientX + menuWidth > Math.min(window.innerWidth, wrapperBounds.right) - margin) {
+      clientX = e.clientX - menuWidth - 14;
+    }
+    if (clientY + menuHeight > Math.min(window.innerHeight, wrapperBounds.bottom) - margin) {
+      clientY = Math.min(window.innerHeight, wrapperBounds.bottom) - menuHeight - margin;
+    }
+
+    const minX = Math.max(margin, wrapperBounds.left + margin);
+    const maxX = Math.max(minX, Math.min(window.innerWidth, wrapperBounds.right) - menuWidth - margin);
+    const minY = Math.max(margin, wrapperBounds.top + margin);
+    const maxY = Math.max(minY, Math.min(window.innerHeight, wrapperBounds.bottom) - menuHeight - margin);
+
+    clientX = Math.min(maxX, Math.max(minX, clientX));
+    clientY = Math.min(maxY, Math.max(minY, clientY));
+
+    this.actionMenuEl.style.left = `${Math.round(clientX - wrapperBounds.left)}px`;
+    this.actionMenuEl.style.top = `${Math.round(clientY - wrapperBounds.top)}px`;
+
+    this.actionMenuEl.querySelector('.board-action-menu-close')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.closeContextMenu();
+    });
+
+    this.actionMenuEl.querySelectorAll<HTMLButtonElement>('.board-action-item').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const idx = Number(btn.dataset.actionIdx);
+        const action = actions[idx];
+        this.closeContextMenu();
+        if (action && this.onContextActionExecute) {
+          this.onContextActionExecute(action);
+        }
+      });
+    });
   }
 
   public clearSelectableSpaces(): void {
@@ -587,6 +716,7 @@ export class BoardRenderer {
       this.pinnedRegionId = null;
       this.hideTooltip();
     }
+    this.closeContextMenu();
     this.cancelPhaseTooltip();
     this.svgEl.innerHTML = '';
 
@@ -631,15 +761,25 @@ export class BoardRenderer {
         polygon.setAttribute('stroke', 'transparent');
       }
 
-      // Mouse events (skipped while a tap-pinned tooltip is open)
+      // Mouse events (skipped while a tap-pinned tooltip or context menu is open)
       polygon.addEventListener('mouseenter', (e) => {
-        if (!this.pinnedRegionId) this.showTooltip(region, e);
+        if (
+          this.selectableSpaces.size === 0 &&
+          this.contextActionProvider &&
+          this.contextActionProvider(region).length > 0
+        ) {
+          polygon.style.cursor = 'pointer';
+        }
+        if (!this.pinnedRegionId && !this.contextMenuRegionId) this.showTooltip(region, e);
       });
       polygon.addEventListener('mousemove', (e) => {
-        if (!this.pinnedRegionId) this.moveTooltip(e);
+        if (!this.pinnedRegionId && !this.contextMenuRegionId) this.moveTooltip(e);
       });
       polygon.addEventListener('mouseleave', () => {
-        if (!this.pinnedRegionId) this.hideTooltip();
+        if (!this.selectableSpaces.has(region.id)) {
+          polygon.style.cursor = 'default';
+        }
+        if (!this.pinnedRegionId && !this.contextMenuRegionId) this.hideTooltip();
       });
 
       polygon.addEventListener('click', (e) => {
@@ -650,6 +790,19 @@ export class BoardRenderer {
           this.onSpaceClick(target);
           return;
         }
+        if (this.selectableSpaces.size === 0 && this.contextActionProvider && this.onContextActionExecute) {
+          const contextActions = this.contextActionProvider(region);
+          if (contextActions.length > 0) {
+            e.stopPropagation();
+            if (this.contextMenuRegionId === region.id) {
+              this.closeContextMenu();
+            } else {
+              this.openContextMenu(region, contextActions, e);
+            }
+            return;
+          }
+        }
+        this.closeContextMenu();
         // Tap-to-inspect on non-selectable spaces (mobile & desktop friendly)
         e.stopPropagation();
         if (this.pinnedRegionId === region.id) {

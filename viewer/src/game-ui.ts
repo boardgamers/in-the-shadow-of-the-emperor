@@ -3,6 +3,7 @@ import { logLength, replay } from '../../engine/src/index.js';
 import { getValidTargetsForMode, type SpaceSelectionTarget } from '../../engine/src/targets.js';
 import type { ViewerRenderContext } from './appearance.js';
 import { BoardRenderer, type BoardTargetCallback } from './board.js';
+import { getContextActionsForRegion } from './board-context-actions.js';
 import { ActionsComponent } from './components/actions.js';
 import { DialogsComponent } from './components/dialogs.js';
 import { HeaderComponent } from './components/header.js';
@@ -279,11 +280,13 @@ export function mountGameUI({
   function setupBoardTargeting(
     prompt: string,
     mode: string,
-    callback: BoardTargetCallback
+    callback: BoardTargetCallback,
+    filter?: (target: SpaceSelectionTarget) => boolean
   ): void {
     if (!currentState || isInteractionLocked()) return;
     pendingBoardTargetCallback = callback;
-    const targets = getValidTargetsForMode(currentState, mode, currentSeat);
+    const rawTargets = getValidTargetsForMode(currentState, mode, currentSeat);
+    const targets = filter ? rawTargets.filter(filter) : rawTargets;
     const canCancel =
       !mode.startsWith('elector_candidates_') &&
       mode !== 'empty_city' &&
@@ -583,6 +586,31 @@ export function mountGameUI({
       });
     } else {
       boardRenderer.clearPrivilegeTriggers();
+    }
+    if (canSelectAction && activePlayer) {
+      const playerId = activePlayer.id;
+      boardRenderer.setContextActionHandler(
+        (region) => (currentState ? getContextActionsForRegion(currentState, region, playerId) : []),
+        (action) => {
+          if (!currentState || isInteractionLocked()) return;
+          if (action.move) {
+            dispatchMove(action.move);
+            return;
+          }
+          if (action.followUp) {
+            const { prompt, mode, excludeElectorate, excludeRegionId, buildMove } = action.followUp;
+            const filter =
+              excludeElectorate || excludeRegionId
+                ? (target: SpaceSelectionTarget) =>
+                    (!excludeElectorate || target.electorateId !== excludeElectorate) &&
+                    (!excludeRegionId || target.id !== excludeRegionId)
+                : undefined;
+            setupBoardTargeting(prompt, mode, (selected) => dispatchMove(buildMove(selected)), filter);
+          }
+        }
+      );
+    } else {
+      boardRenderer.setContextActionHandler(undefined, undefined);
     }
     dialogsComp.renderDecision(currentState, currentSeat);
     checkAutomaticPendingDecisions(currentState);
