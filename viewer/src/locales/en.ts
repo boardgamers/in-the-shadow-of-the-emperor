@@ -78,6 +78,14 @@ export const EN_MESSAGES = {
   'board.region.city': '{electorate} City Space {num}',
   'board.region.castle': '{electorate} Castle {num}',
   'board.region.emperorRound': 'Round {num} Emperor Action',
+  'board.power.title': '{electorate} — Power Points',
+  'board.power.points': '{points} PP',
+  'board.power.couples': '{count} × Couple ({pts})',
+  'board.power.barons': '{count} × Baron ({pts})',
+  'board.power.knights': '{count} × Knight ({pts})',
+  'board.power.cities': '{count} × City ({pts})',
+  'board.power.empireCities': '{count} × Imperial City ({pts})',
+  'board.power.tieNote': 'Tie — Emperor {name} breaks ties',
 
   // Electorate Names
   'electorate.trier.full': 'Trier (Spiritual)',
@@ -443,7 +451,7 @@ export const EN_MESSAGES = {
   'tutorial.ch1.s1.title': 'The Seven Electorates',
   'tutorial.ch1.s1.text': 'Over 5 rounds, dynasties compete for Victory Points (VP). Each of the 7 Electorates scores Power Points (PP) in Phase V: Barons, Knights, and Cities are worth 1 PP; married Couples are worth 2 PP. Spiritual Archdioceses (Trier, Köln, Mainz) only accept unmarried Barons as Elector, while Secular territories accept Barons or Couples.',
   'tutorial.ch1.s2.title': 'Deploy a Knight in Rhein',
-  'tutorial.ch1.s2.text': 'In Rhein, Otto currently leads 4 PP to your 3 PP. Click Knight → Add ($1) in the Action Cards Market, then click the empty aristocrat space in Rhein to tie him at 4 PP.',
+  'tutorial.ch1.s2.text': 'In Rhein, Otto leads 4 PP to your 3 PP (his Couple = 2, Knight = 1, and City above = 1, vs. your Couple = 2 and Baron = 1). Click Knight → Add ($1) in the Action Cards Market, then click the empty aristocrat space in Rhein to tie him at 4 PP.',
   'tutorial.ch1.s2.hint': 'Find the Knight card in the Action Cards Market, click Add ($1), and click the glowing empty aristocrat space in Rhein (bottom-left secular territory).',
   'tutorial.ch1.s2.err': 'For this step, use Knight → Add ($1) to place a knight from your supply into Rhein.',
   'tutorial.ch1.s3.title': 'Found a City with Ordinance',

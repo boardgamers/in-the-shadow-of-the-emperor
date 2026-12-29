@@ -1,9 +1,11 @@
 import type { PlayerAppearance } from '@boardgamers/protocol';
+import { tallyPowerPoints, type PowerTally } from '../../engine/src/phases/electors.js';
 import type { SpaceSelectionTarget } from '../../engine/src/targets.js';
 import {
   getContrastTextColor,
   getPlayerHex,
-  getPlayerSymbolPath
+  getPlayerSymbolPath,
+  renderPlayerSymbolHtml
 } from './appearance.js';
 import { resolveViewerAssetUrl } from './asset-url.js';
 import baronTowerUrl from './assets/baron-tower.png';
@@ -222,6 +224,206 @@ export class BoardRenderer {
     return group;
   }
 
+  /**
+   * Renders a compact Power Points (PP) badge strip on each open electorate with pieces,
+   * showing each present player's total PP and opening a detailed breakdown tooltip on hover/tap.
+   */
+  private createPowerTallyLayer(data: GameData): SVGGElement {
+    const ns = 'http://www.w3.org/2000/svg';
+    const group = document.createElementNS(ns, 'g');
+    group.setAttribute('class', 'power-tally-layer');
+
+    const colorBlind = this.renderOptions.colorBlind === true;
+    const badgeW = colorBlind ? 32 : 22;
+    const badgeH = 15;
+    const gap = 4;
+    const padX = 5;
+    const pillH = 21;
+
+    for (const [electorateId, electorate] of Object.entries(data.electorates) as [
+      ElectorateId,
+      GameData['electorates'][ElectorateId]
+    ][]) {
+      if (electorate.isClosed) continue;
+      const tallies = tallyPowerPoints(electorate, data.emperorPlayer, data.players.length);
+      if (tallies.length === 0) continue;
+
+      const outline = ELECTORATE_OUTLINES[electorateId];
+      const privReg = getSpaceRegion(electorateId, 'privilege');
+      const elecReg = getSpaceRegion(electorateId, 'elector');
+      if (!outline || (!privReg && !elecReg)) continue;
+
+      const outlineMinX = Math.min(...outline.map(([x]) => x));
+      const bannerBottomY = Math.max(
+        ...[privReg, elecReg].filter(Boolean).flatMap((r) => r!.points.map(([, y]) => y))
+      );
+
+      const pillW = padX * 2 + tallies.length * badgeW + Math.max(0, tallies.length - 1) * gap;
+      const pillX = outlineMinX + 8;
+      const pillY = bannerBottomY - 2;
+
+      const pillGroup = document.createElementNS(ns, 'g');
+      pillGroup.setAttribute('class', 'power-tally-pill');
+      pillGroup.setAttribute('data-power-electorate', electorateId);
+      pillGroup.style.cursor = 'help';
+
+      const bg = document.createElementNS(ns, 'rect');
+      bg.setAttribute('x', String(pillX));
+      bg.setAttribute('y', String(pillY));
+      bg.setAttribute('width', String(pillW));
+      bg.setAttribute('height', String(pillH));
+      bg.setAttribute('rx', String(pillH / 2));
+      bg.setAttribute('fill', 'rgba(15, 23, 42, 0.88)');
+      bg.setAttribute('stroke', 'rgba(254, 240, 138, 0.5)');
+      bg.setAttribute('stroke-width', '1.1');
+      pillGroup.appendChild(bg);
+
+      const topScore = tallies[0].points;
+      const isClearLeader = tallies.filter((entry) => entry.points === topScore).length === 1;
+
+      tallies.forEach((entry, idx) => {
+        const bx = pillX + padX + idx * (badgeW + gap);
+        const by = pillY + (pillH - badgeH) / 2;
+        const hex = getPlayerHex(data, entry.player, this.renderOptions.bgs);
+        const fg = getContrastTextColor(hex);
+        const isLeader = isClearLeader && idx === 0;
+
+        const chip = document.createElementNS(ns, 'rect');
+        chip.setAttribute('x', String(bx));
+        chip.setAttribute('y', String(by));
+        chip.setAttribute('width', String(badgeW));
+        chip.setAttribute('height', String(badgeH));
+        chip.setAttribute('rx', String(badgeH / 2));
+        chip.setAttribute('fill', hex);
+        if (isLeader) {
+          chip.setAttribute('stroke', '#fde047');
+          chip.setAttribute('stroke-width', '1.4');
+        }
+        pillGroup.appendChild(chip);
+
+        if (colorBlind) {
+          const icon = document.createElementNS(ns, 'path');
+          icon.setAttribute('d', getPlayerSymbolPath(entry.player, this.renderOptions.bgs));
+          icon.setAttribute('fill', fg);
+          icon.setAttribute(
+            'transform',
+            `translate(${bx + 3.5}, ${by + 2.5}) scale(${10 / 24})`
+          );
+          icon.setAttribute('pointer-events', 'none');
+          pillGroup.appendChild(icon);
+        }
+
+        const num = document.createElementNS(ns, 'text');
+        num.setAttribute('x', String(colorBlind ? bx + badgeW - 9 : bx + badgeW / 2));
+        num.setAttribute('y', String(by + badgeH / 2 + 0.5));
+        num.setAttribute('text-anchor', 'middle');
+        num.setAttribute('dominant-baseline', 'middle');
+        num.setAttribute('fill', fg);
+        num.setAttribute('font-size', '11');
+        num.setAttribute('font-weight', '800');
+        num.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+        num.setAttribute('pointer-events', 'none');
+        num.textContent = String(entry.points);
+        pillGroup.appendChild(num);
+      });
+
+      const tooltipHtml = this.getPowerTallyTooltipHtml(data, electorateId, tallies);
+      pillGroup.addEventListener('mouseenter', (e) => {
+        if (!this.pinnedRegionId) this.showTooltipHtml(tooltipHtml, e);
+      });
+      pillGroup.addEventListener('mousemove', (e) => {
+        if (!this.pinnedRegionId) this.moveTooltip(e);
+      });
+      pillGroup.addEventListener('mouseleave', () => {
+        if (!this.pinnedRegionId) this.hideTooltip();
+      });
+      pillGroup.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const key = `power:${electorateId}`;
+        if (this.pinnedRegionId === key) {
+          this.pinnedRegionId = null;
+          this.hideTooltip();
+        } else {
+          this.pinnedRegionId = key;
+          this.showTooltipHtml(tooltipHtml, e);
+        }
+      });
+
+      group.appendChild(pillGroup);
+    }
+
+    return group;
+  }
+
+  private getPowerTallyTooltipHtml(
+    data: GameData,
+    electorateId: ElectorateId,
+    tallies: PowerTally[]
+  ): string {
+    const title = t('board.power.title', { electorate: getElectorateShortName(electorateId) });
+    const colorBlind = this.renderOptions.colorBlind === true;
+    const rows = tallies
+      .map((entry) => {
+        const player = data.players[entry.player];
+        const hex = getPlayerHex(data, entry.player, this.renderOptions.bgs);
+        const symbol = renderPlayerSymbolHtml(entry.player, hex, colorBlind, this.renderOptions.bgs);
+        const parts: string[] = [];
+        if (entry.details.couples > 0) {
+          parts.push(
+            t('board.power.couples', { count: entry.details.couples, pts: entry.details.couples * 2 })
+          );
+        }
+        if (entry.details.barons > 0) {
+          parts.push(t('board.power.barons', { count: entry.details.barons, pts: entry.details.barons }));
+        }
+        if (entry.details.knights > 0) {
+          parts.push(
+            t('board.power.knights', { count: entry.details.knights, pts: entry.details.knights })
+          );
+        }
+        if (entry.details.cities > 0) {
+          parts.push(t('board.power.cities', { count: entry.details.cities, pts: entry.details.cities }));
+        }
+        if (entry.details.empireCities > 0) {
+          parts.push(
+            t('board.power.empireCities', {
+              count: entry.details.empireCities,
+              pts: entry.details.empireCities
+            })
+          );
+        }
+        const playerName = player?.name ?? t('common.playerFallback', { num: entry.player + 1 });
+        return `
+          <li class="tooltip-power-row">
+            <div class="tooltip-power-header">
+              <span class="tooltip-power-dot" style="background: ${hex};"></span>
+              ${symbol}
+              <span class="tooltip-power-name">${escapeHtml(playerName)}</span>
+              <strong class="tooltip-power-total">${escapeHtml(t('board.power.points', { points: entry.points }))}</strong>
+            </div>
+            <div class="tooltip-power-detail">${escapeHtml(parts.join(' · '))}</div>
+          </li>
+        `;
+      })
+      .join('');
+
+    const topScore = tallies[0]?.points ?? 0;
+    const tiedCount = tallies.filter((entry) => entry.points === topScore).length;
+    const emperorName =
+      data.players[data.emperorPlayer]?.name ??
+      t('common.playerFallback', { num: data.emperorPlayer + 1 });
+    const tieNote =
+      tiedCount > 1
+        ? `<div class="tooltip-prompt">${escapeHtml(t('board.power.tieNote', { name: emperorName }))}</div>`
+        : '';
+
+    return `
+      <div class="tooltip-title">⚔️ ${escapeHtml(title)}</div>
+      <ul class="tooltip-power-list">${rows}</ul>
+      ${tieNote}
+    `;
+  }
+
   /** Stops a pending phase tooltip and marks any open one as closed. */
   private cancelPhaseTooltip(): void {
     if (this.phaseTooltipTimer !== undefined) {
@@ -405,6 +607,9 @@ export class BoardRenderer {
     }
 
     this.svgEl.appendChild(piecesGroup);
+
+    // 3. Compact Power Points (PP) tally pills per open electorate (with breakdown tooltip)
+    this.svgEl.appendChild(this.createPowerTallyLayer(data));
 
     // Closed electorates overlay
     const closedGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
