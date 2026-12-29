@@ -829,19 +829,11 @@
   animation: itsoteMarchingAnts 0.35s linear infinite;
 }
 
-/* Direct-click Phase IV Electorate privilege icon box */
+/* Keep privilege icons clickable without painting over the printed board art. */
 .itsote-app .privilege-box-trigger.is-active {
-  fill: rgba(250, 204, 21, 0.09);
-  stroke: rgba(250, 204, 21, 0.8);
-  stroke-width: 2.2;
-  stroke-dasharray: 6 3;
-  transition: fill 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
-}
-
-.itsote-app .privilege-box-trigger.is-active:hover {
-  fill: rgba(250, 204, 21, 0.26);
-  stroke: #fde047;
-  stroke-width: 3;
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
 }
 
 .itsote-app .space-polygon.is-context-selected {
