@@ -53,6 +53,14 @@ const ELECTORATE_OUTLINES = electorateOutlinesJson as unknown as Partial<Record<
 /** Horizontal shift (board units) applied to city tiles relative to their region centroid. */
 const CITY_OFFSET_X = 10;
 
+/** Exact board-pixel bounding boxes for the framed Phase IV ("IIII") privilege icon squares. */
+const PRIVILEGE_ICON_BOXES: Partial<Record<ElectorateId, { x: number; y: number; width: number; height: number }>> = {
+  trier: { x: 391, y: 247, width: 63, height: 67 },
+  koln: { x: 677, y: 248, width: 64, height: 67 },
+  rhein: { x: 162, y: 558, width: 64, height: 67 },
+  brandenburg: { x: 790, y: 558, width: 63, height: 67 }
+};
+
 /** Hover time before a phase summary appears, and the window for chaining to the next row. */
 const PHASE_TOOLTIP_DELAY_MS = 1000;
 const PHASE_TOOLTIP_CHAIN_MS = 300;
@@ -227,7 +235,7 @@ export class BoardRenderer {
   }
 
   /**
-   * Renders a compact Power Points (PP) badge strip on each open electorate with pieces,
+   * Renders a parchment plaque of heraldic Power Points (PP) counters on each open electorate with pieces,
    * showing each present player's total PP and opening a detailed breakdown tooltip on hover/tap.
    */
   private createPowerTallyLayer(data: GameData): SVGGElement {
@@ -274,11 +282,24 @@ export class BoardRenderer {
       bg.setAttribute('y', String(pillY));
       bg.setAttribute('width', String(pillW));
       bg.setAttribute('height', String(pillH));
-      bg.setAttribute('rx', String(pillH / 2));
-      bg.setAttribute('fill', 'rgba(15, 23, 42, 0.88)');
-      bg.setAttribute('stroke', 'rgba(254, 240, 138, 0.5)');
-      bg.setAttribute('stroke-width', '1.1');
+      // Warm board-art colours stay the same in both UI themes, like the map itself.
+      bg.setAttribute('rx', '2');
+      bg.setAttribute('fill', '#f0dfb8');
+      bg.setAttribute('stroke', '#795735');
+      bg.setAttribute('stroke-width', '0.8');
       pillGroup.appendChild(bg);
+
+      const inset = document.createElementNS(ns, 'rect');
+      inset.setAttribute('x', String(pillX + 1.5));
+      inset.setAttribute('y', String(pillY + 1.5));
+      inset.setAttribute('width', String(pillW - 3));
+      inset.setAttribute('height', String(pillH - 3));
+      inset.setAttribute('rx', '1');
+      inset.setAttribute('fill', 'none');
+      inset.setAttribute('stroke', '#fff3d4');
+      inset.setAttribute('stroke-width', '0.7');
+      inset.setAttribute('pointer-events', 'none');
+      pillGroup.appendChild(inset);
 
       const topScore = tallies[0].points;
       const isClearLeader = tallies.filter((entry) => entry.points === topScore).length === 1;
@@ -290,17 +311,12 @@ export class BoardRenderer {
         const fg = getContrastTextColor(hex);
         const isLeader = isClearLeader && idx === 0;
 
-        const chip = document.createElementNS(ns, 'rect');
-        chip.setAttribute('x', String(bx));
-        chip.setAttribute('y', String(by));
-        chip.setAttribute('width', String(badgeW));
-        chip.setAttribute('height', String(badgeH));
-        chip.setAttribute('rx', String(badgeH / 2));
+        const chip = document.createElementNS(ns, 'path');
+        chip.setAttribute('d', `M ${bx} ${by} H ${bx + badgeW} V ${by + badgeH - 4} L ${bx + badgeW / 2} ${by + badgeH} L ${bx} ${by + badgeH - 4} Z`);
         chip.setAttribute('fill', hex);
-        if (isLeader) {
-          chip.setAttribute('stroke', '#fde047');
-          chip.setAttribute('stroke-width', '1.4');
-        }
+        chip.setAttribute('stroke', isLeader ? '#c59a43' : '#65492e');
+        chip.setAttribute('stroke-width', isLeader ? '1.8' : '0.7');
+        chip.setAttribute('stroke-linejoin', 'round');
         pillGroup.appendChild(chip);
 
         if (colorBlind) {
@@ -317,13 +333,13 @@ export class BoardRenderer {
 
         const num = document.createElementNS(ns, 'text');
         num.setAttribute('x', String(colorBlind ? bx + badgeW - 9 : bx + badgeW / 2));
-        num.setAttribute('y', String(by + badgeH / 2 + 0.5));
+        num.setAttribute('y', String(by + badgeH / 2 - 0.5));
         num.setAttribute('text-anchor', 'middle');
         num.setAttribute('dominant-baseline', 'middle');
         num.setAttribute('fill', fg);
         num.setAttribute('font-size', '11');
-        num.setAttribute('font-weight', '800');
-        num.setAttribute('font-family', 'system-ui, -apple-system, sans-serif');
+        num.setAttribute('font-weight', '700');
+        num.setAttribute('font-family', 'Georgia, "Times New Roman", serif');
         num.setAttribute('pointer-events', 'none');
         num.textContent = String(entry.points);
         pillGroup.appendChild(num);
@@ -464,11 +480,100 @@ export class BoardRenderer {
     this.updateHighlights();
   }
 
-  private getDirectPrivilegeForRegion(regionId: string): ElectorateId | null {
-    if (this.selectableSpaces.size > 0 || !this.onPrivilegeClick) return null;
-    if (!regionId.endsWith('-privilege') && !regionId.endsWith('-elector')) return null;
-    const eId = regionId.split('-')[0] as ElectorateId;
-    return this.privilegeTriggers.has(eId) ? eId : null;
+  private isDirectPrivilegeActive(electorateId: ElectorateId): boolean {
+    return this.selectableSpaces.size === 0 && Boolean(this.onPrivilegeClick) && this.privilegeTriggers.has(electorateId);
+  }
+
+  /**
+   * Renders the framed Phase IV privilege icon overlays:
+   * - Used privileges get a dimmed/crossed overlay directly on the IIII box.
+   * - Active usable privileges get a single clickable gold trigger right on the IIII box.
+   */
+  private createPrivilegeIconLayer(data: GameData): SVGGElement {
+    const ns = 'http://www.w3.org/2000/svg';
+    const group = document.createElementNS(ns, 'g');
+    group.setAttribute('class', 'privilege-icons-layer');
+
+    for (const [electorateId, box] of Object.entries(PRIVILEGE_ICON_BOXES) as [
+      ElectorateId,
+      { x: number; y: number; width: number; height: number }
+    ][]) {
+      const electorate = data.electorates[electorateId];
+      if (!electorate || electorate.isClosed) continue;
+
+      if (electorate.privilegeUsed) {
+        const usedGroup = document.createElementNS(ns, 'g');
+        usedGroup.setAttribute('class', 'privilege-box-used');
+        usedGroup.setAttribute('pointer-events', 'none');
+
+        const shade = document.createElementNS(ns, 'rect');
+        shade.setAttribute('x', String(box.x));
+        shade.setAttribute('y', String(box.y));
+        shade.setAttribute('width', String(box.width));
+        shade.setAttribute('height', String(box.height));
+        shade.setAttribute('rx', '4');
+        shade.setAttribute('fill', 'rgba(35, 35, 42, 0.58)');
+        usedGroup.appendChild(shade);
+
+        const pad = 11;
+        const line1 = document.createElementNS(ns, 'line');
+        line1.setAttribute('x1', String(box.x + pad));
+        line1.setAttribute('y1', String(box.y + pad));
+        line1.setAttribute('x2', String(box.x + box.width - pad));
+        line1.setAttribute('y2', String(box.y + box.height - pad));
+        line1.setAttribute('stroke', 'rgba(248, 250, 252, 0.72)');
+        line1.setAttribute('stroke-width', '3');
+        line1.setAttribute('stroke-linecap', 'round');
+
+        const line2 = document.createElementNS(ns, 'line');
+        line2.setAttribute('x1', String(box.x + box.width - pad));
+        line2.setAttribute('y1', String(box.y + pad));
+        line2.setAttribute('x2', String(box.x + pad));
+        line2.setAttribute('y2', String(box.y + box.height - pad));
+        line2.setAttribute('stroke', 'rgba(248, 250, 252, 0.72)');
+        line2.setAttribute('stroke-width', '3');
+        line2.setAttribute('stroke-linecap', 'round');
+
+        usedGroup.append(line1, line2);
+        group.appendChild(usedGroup);
+      }
+
+      const privRegion = getSpaceRegion(electorateId, 'privilege');
+      const trigger = document.createElementNS(ns, 'rect');
+      trigger.setAttribute('x', String(box.x));
+      trigger.setAttribute('y', String(box.y));
+      trigger.setAttribute('width', String(box.width));
+      trigger.setAttribute('height', String(box.height));
+      trigger.setAttribute('rx', '4');
+      trigger.setAttribute('data-privilege-trigger', electorateId);
+      const isActive = this.isDirectPrivilegeActive(electorateId);
+      trigger.setAttribute('class', isActive ? 'privilege-box-trigger is-active' : 'privilege-box-trigger');
+      trigger.style.display = isActive ? '' : 'none';
+      trigger.style.cursor = 'pointer';
+
+      if (privRegion) {
+        trigger.addEventListener('mouseenter', (e) => {
+          if (!this.pinnedRegionId) this.showTooltip(privRegion, e);
+        });
+        trigger.addEventListener('mousemove', (e) => {
+          if (!this.pinnedRegionId) this.moveTooltip(e);
+        });
+        trigger.addEventListener('mouseleave', () => {
+          if (!this.pinnedRegionId) this.hideTooltip();
+        });
+      }
+      trigger.addEventListener('click', (e) => {
+        if (!this.isDirectPrivilegeActive(electorateId) || !this.onPrivilegeClick) return;
+        e.stopPropagation();
+        this.pinnedRegionId = null;
+        this.hideTooltip();
+        this.onPrivilegeClick(electorateId);
+      });
+
+      group.appendChild(trigger);
+    }
+
+    return group;
   }
 
   public render(data: GameData, options: BoardRenderOptions = {}): void {
@@ -513,17 +618,13 @@ export class BoardRenderer {
 
     for (const region of REGIONS) {
       const isSelectable = this.selectableSpaces.has(region.id);
-      const isPrivilegeTrigger = !isSelectable && this.getDirectPrivilegeForRegion(region.id) !== null;
       const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
       const pointsStr = region.points.map(([x, y]) => `${x},${y}`).join(' ');
       polygon.setAttribute('points', pointsStr);
       polygon.setAttribute('data-region-id', region.id);
-      polygon.setAttribute(
-        'class',
-        `space-polygon ${isSelectable ? 'is-selectable' : isPrivilegeTrigger ? 'is-privilege-trigger' : ''}`.trim()
-      );
+      polygon.setAttribute('class', `space-polygon ${isSelectable ? 'is-selectable' : ''}`);
 
-      if (isSelectable || isPrivilegeTrigger) {
+      if (isSelectable) {
         polygon.style.cursor = 'pointer';
       } else {
         polygon.setAttribute('fill', 'transparent');
@@ -547,13 +648,6 @@ export class BoardRenderer {
           this.hideTooltip();
           const target = this.selectableSpaces.get(region.id)!;
           this.onSpaceClick(target);
-          return;
-        }
-        const directPrivilege = this.getDirectPrivilegeForRegion(region.id);
-        if (directPrivilege && this.onPrivilegeClick) {
-          this.pinnedRegionId = null;
-          this.hideTooltip();
-          this.onPrivilegeClick(directPrivilege);
           return;
         }
         // Tap-to-inspect on non-selectable spaces (mobile & desktop friendly)
@@ -640,7 +734,10 @@ export class BoardRenderer {
 
     this.svgEl.appendChild(piecesGroup);
 
-    // 3. Compact Power Points (PP) tally pills per open electorate (with breakdown tooltip)
+    // 3. Framed Phase IV privilege icon triggers & used-privilege overlays
+    this.svgEl.appendChild(this.createPrivilegeIconLayer(data));
+
+    // 4. Compact Power Points (PP) tally pills per open electorate (with breakdown tooltip)
     this.svgEl.appendChild(this.createPowerTallyLayer(data));
 
     // Closed electorates overlay
@@ -729,29 +826,27 @@ export class BoardRenderer {
       if (!regId) return;
 
       const isSelectable = this.selectableSpaces.has(regId);
-      const isPrivilegeTrigger = !isSelectable && this.getDirectPrivilegeForRegion(regId) !== null;
       if (isSelectable) {
         poly.classList.add('is-selectable');
-        poly.classList.remove('is-privilege-trigger');
         poly.removeAttribute('fill');
         poly.removeAttribute('stroke');
-        poly.style.cursor = 'pointer';
-      } else if (isPrivilegeTrigger) {
-        poly.classList.remove('is-selectable');
-        poly.classList.add('is-privilege-trigger');
-        poly.removeAttribute('fill');
-        poly.removeAttribute('stroke');
-        poly.removeAttribute('stroke-width');
-        poly.removeAttribute('stroke-dasharray');
         poly.style.cursor = 'pointer';
       } else {
-        poly.classList.remove('is-selectable', 'is-privilege-trigger');
+        poly.classList.remove('is-selectable');
         poly.setAttribute('fill', 'transparent');
         poly.setAttribute('stroke', 'transparent');
         poly.removeAttribute('stroke-width');
         poly.removeAttribute('stroke-dasharray');
         poly.style.cursor = 'default';
       }
+    });
+
+    const privTriggers = this.svgEl.querySelectorAll<SVGRectElement>('.privilege-box-trigger');
+    privTriggers.forEach((trigger) => {
+      const eId = trigger.getAttribute('data-privilege-trigger') as ElectorateId | null;
+      const isActive = Boolean(eId && this.isDirectPrivilegeActive(eId));
+      trigger.classList.toggle('is-active', isActive);
+      trigger.style.display = isActive ? '' : 'none';
     });
 
     const pieceGlows = this.svgEl.querySelectorAll<SVGCircleElement>('.piece-selection-glow');
@@ -1101,7 +1196,10 @@ export class BoardRenderer {
 
   private getSpaceDescription(region: RegionData): string {
     const isSelectable = this.selectableSpaces.has(region.id);
-    const isPrivilegeTrigger = !isSelectable && this.getDirectPrivilegeForRegion(region.id) !== null;
+    const isPrivilegeTrigger =
+      !isSelectable &&
+      region.id.endsWith('-privilege') &&
+      this.isDirectPrivilegeActive(region.id.split('-')[0] as ElectorateId);
     const selectPrompt = isSelectable
       ? `<div class="tooltip-prompt">${escapeHtml(t('board.clickToSelect'))}</div>`
       : isPrivilegeTrigger
