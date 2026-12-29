@@ -1143,12 +1143,12 @@ export class BoardRenderer {
     const electorate = this.currentState?.electorates[eId];
 
     if (region.id.includes('privilege')) {
-      const used = electorate?.privilegeUsed;
+      const used = Boolean(electorate?.privilegeUsed);
       const description = getPrivilegeDescription(eId);
       return `
         <div class="tooltip-title">📜 ${regionTitle}</div>
-        <div class="tooltip-desc">${escapeHtml(used ? t('board.privilege.used') : t('board.privilege.available'))}</div>
-        ${description ? `<div class="tooltip-desc">${escapeHtml(description)}</div>` : ''}
+        ${description ? `<div class="tooltip-desc${used ? ' tooltip-privilege-used' : ''}">${escapeHtml(description)}</div>` : ''}
+        ${used ? `<div class="tooltip-privilege-status">${escapeHtml(t('board.privilege.used'))}</div>` : ''}
         ${selectPrompt}
       `;
     }
