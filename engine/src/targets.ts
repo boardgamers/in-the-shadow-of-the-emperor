@@ -3,6 +3,7 @@
  * Shared between the game engine (bot/AI) and the viewer.
  */
 
+import { canOfferMarriage } from './marriage.js';
 import { canEnterSpace } from './pushing.js';
 import type { Aristocrat, ElectorateId, GameData, Knight } from './types.js';
 
@@ -230,7 +231,7 @@ export function getValidTargetsForMode(
     // 7. Opponent Barons (Marriage proposal)
     if (mode === 'opponent_baron') {
       electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && 'side' in piece && (piece as Aristocrat).player !== activeP && (piece as Aristocrat).side === 'baron') {
+        if (canOfferMarriage(data, activeP, piece)) {
           result.push({
             id: `${eId}-aristocrat-${idx + 1}`,
             electorateId: eId,

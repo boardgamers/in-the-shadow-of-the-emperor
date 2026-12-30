@@ -2,10 +2,12 @@
  * Phase III: Descendants logic
  */
 
+import { childrenPerBirth, type ChildGender } from '../births.js';
 import { ACTION_CARDS } from '../constants.js';
 import type { Aristocrat, ElectorateId, GameData, Move } from '../types.js';
 import { knightOwner, logTime, nextPieceId } from '../log.js';
 import { assertCanEnterSpace, canEnterSpace, pushOutKnight } from '../pushing.js';
+import { canBeDeclined, canOfferMarriage } from '../marriage.js';
 import { gainThalers } from '../thalers.js';
 
 export function executeDescendantsPhase(data: GameData): boolean {
@@ -119,10 +121,10 @@ export function executeDescendantsPhase(data: GameData): boolean {
           round: data.round,
           phase: 'phase_3_descendants',
           player: player.id,
-          message: `${player.name} had a Daughter; with no unmarried Baron to marry, she enters a convent (+1 thaler).`,
+          message: `${player.name} had a Daughter; with no ${data.declinedBarons ? 'other ' : ''}unmarried Baron to marry, she enters a convent (+1 thaler).`,
           timestamp: logTime()
         });
-        if (advanceToNextDescendantPlayer(data)) {
+        if (finishChild(data, 'daughter')) {
           return false;
         }
         continue;
@@ -179,7 +181,7 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
       });
 
       data.pendingDecision = null;
-      advanceToNextDescendantPlayer(data);
+      finishChild(data, 'son');
       break;
     }
 
@@ -199,7 +201,7 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
       });
 
       data.pendingDecision = null;
-      advanceToNextDescendantPlayer(data);
+      finishChild(data, 'daughter');
       break;
     }
 
@@ -218,6 +220,24 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
       const targetPiece = electorate.aristocratSpaces[move.spaceIndex];
       if (!targetPiece || !('side' in targetPiece) || targetPiece.side !== 'baron' || targetPiece.player !== move.targetPlayer) {
         throw new Error('Target space must contain an opponent Baron.');
+      }
+      if (!canOfferMarriage(data, player, targetPiece)) {
+        throw new Error('This Baron already declined a Daughter from this birth.');
+      }
+
+      if (!canBeDeclined(data.players[player])) {
+        const age = targetPiece.age;
+        marryDaughter(data, player, targetPiece);
+        data.log.push({
+          round: data.round,
+          phase: 'phase_3_descendants',
+          player,
+          message: `${data.players[player].name} had a Daughter and married her to ${data.players[move.targetPlayer].name}'s ${age}-year-old Baron in ${electorate.name}, who could not decline: he became a Couple, and ${data.players[player].name} gains 1 VP.`,
+          timestamp: logTime()
+        });
+        data.pendingDecision = null;
+        finishChild(data, 'daughter');
+        break;
       }
 
       data.pendingDecision = {
@@ -256,9 +276,7 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
       const targetPiece = electorate.aristocratSpaces[spaceIndex] as Aristocrat;
 
       if (move.accept) {
-        // Turned to Couple
-        targetPiece.side = 'couple';
-        data.players[proposingPlayer].victoryPoints += 1;
+        marryDaughter(data, proposingPlayer, targetPiece);
 
         data.log.push({
           round: data.round,
@@ -270,6 +288,7 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
       } else {
         // Declined -> Daughter goes to convent
         gainThalers(data.players[proposingPlayer], 1);
+        (data.declinedBarons ??= []).push(targetPiece.id);
 
         data.log.push({
           round: data.round,
@@ -281,7 +300,7 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
       }
 
       data.pendingDecision = null;
-      advanceToNextDescendantPlayer(data);
+      finishChild(data, 'daughter');
       break;
     }
 
@@ -290,13 +309,19 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
   }
 }
 
+/** The Baron becomes a Couple, and the Daughter's player gains 1 VP. */
+function marryDaughter(data: GameData, proposingPlayer: number, baron: Aristocrat): void {
+  baron.side = 'couple';
+  data.players[proposingPlayer].victoryPoints += 1;
+}
+
 function findEligibleBaronsForMarriage(data: GameData, proposingPlayer: number): { electorate: ElectorateId; spaceIndex: number }[] {
   const result: { electorate: ElectorateId; spaceIndex: number }[] = [];
   for (const electorate of Object.values(data.electorates)) {
     if (electorate.isClosed) continue;
     for (let i = 0; i < electorate.aristocratSpaces.length; i++) {
       const piece = electorate.aristocratSpaces[i];
-      if (piece && 'side' in piece && piece.side === 'baron' && piece.player !== proposingPlayer && !data.players[piece.player]?.dropped) {
+      if (canOfferMarriage(data, proposingPlayer, piece)) {
         result.push({ electorate: electorate.id, spaceIndex: i });
       }
     }
@@ -304,19 +329,37 @@ function findEligibleBaronsForMarriage(data: GameData, proposingPlayer: number):
   return result;
 }
 
+/**
+ * Call when one child of the active player is resolved. Stays on that player while
+ * they have more children, otherwise moves on. Returns true when Phase III is complete.
+ */
+export function finishChild(data: GameData, gender: ChildGender): boolean {
+  const resolved = (data.childrenResolved ?? 0) + 1;
+  if (resolved < childrenPerBirth(data.players[data.activePlayerIndex], gender)) {
+    data.childrenResolved = resolved;
+    return false;
+  }
+  return advanceToNextDescendantPlayer(data);
+}
+
+/** Ends the active player's descendants, skipping any children they have left. */
 export function advanceToNextDescendantPlayer(data: GameData): boolean {
+  delete data.childrenResolved;
+  delete data.declinedBarons;
   const numPlayers = data.players.length;
+  const endSeat = data.descendantsEndSeat ?? data.emperorPlayer;
   let nextIndex = (data.activePlayerIndex + 1) % numPlayers;
   let checked = 0;
 
   while (checked < numPlayers) {
-    // If we have wrapped around back to the Emperor, Phase III is complete
-    if (nextIndex === data.emperorPlayer) {
+    // If we have wrapped around back to the seat that started, Phase III is complete
+    if (nextIndex === endSeat) {
       // Phase III complete! Return action cards to supply
       for (const p of data.players) {
         p.actionCardsInPlay = [];
       }
 
+      delete data.descendantsEndSeat;
       data.phase = 'phase_4_actions';
       data.activePlayerIndex = data.emperorPlayer;
       return true; // Finished
@@ -334,6 +377,7 @@ export function advanceToNextDescendantPlayer(data: GameData): boolean {
   for (const p of data.players) {
     p.actionCardsInPlay = [];
   }
+  delete data.descendantsEndSeat;
   data.phase = 'phase_4_actions';
   data.activePlayerIndex = data.emperorPlayer;
   return true;

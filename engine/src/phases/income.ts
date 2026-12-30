@@ -2,6 +2,7 @@
  * Phase I: Income logic
  */
 
+import { basicIncome } from '../income.js';
 import { GameData } from '../types.js';
 import { plural, logTime } from '../log.js';
 import { gainThalers, thalerCap } from '../thalers.js';
@@ -11,7 +12,7 @@ export function executeIncomePhase(data: GameData): GameData {
 
   for (const player of data.players) {
     if (player.dropped) continue;
-    let income = 6; // Basic income
+    const income = basicIncome(player);
     let cityCount = 0;
     let foreignCitiesInElectorates = 0;
     let saxonyBonus = 0;

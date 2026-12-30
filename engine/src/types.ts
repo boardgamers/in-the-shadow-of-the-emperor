@@ -183,6 +183,12 @@ export interface GameData {
   cardSupply: Record<ActionCardId, number>; // remaining count of each card stack
   activePlayerIndex: number;
   pendingDecision: PendingDecision | null;
+  /** Phase III: children the active player has resolved so far, while more remain. */
+  childrenResolved?: number;
+  /** Phase III: ids of Barons that declined a Daughter of the active player's current birth. */
+  declinedBarons?: string[];
+  /** Phase III: seat where the phase ends, set only if the Emperor who started it dropped. */
+  descendantsEndSeat?: number;
   log: GameLogItem[];
   /** Counter for deterministic piece ids. */
   pieceCounter?: number;

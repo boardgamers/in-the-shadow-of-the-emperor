@@ -9,7 +9,7 @@ import { ELECTORATES, PLAYER_COLORS, PLAYER_COLOR_HEX, ACTION_CARDS } from './co
 import { initializeGame } from './setup.js';
 import { executeIncomePhase } from './phases/income.js';
 import { executeAgingPhase, handleEmperorSuccessionMove } from './phases/aging.js';
-import { advanceToNextDescendantPlayer, executeDescendantsPhase, handleDescendantMove } from './phases/descendants.js';
+import { advanceToNextDescendantPlayer, executeDescendantsPhase, finishChild, handleDescendantMove } from './phases/descendants.js';
 import { advanceToNextActionPlayer, handleActionMove, startActionPhase } from './phases/actions.js';
 import { executeNewElectorsPhase, getEligibleElectorChoices, logDisplacedElector, placeGrayEminence, relocateDisplacedElector, selectNewElector } from './phases/electors.js';
 import { executeEmperorElection, finishElection, getPendingVoters, handleElectionMove, isElectionNeeded } from './phases/emperor-election.js';
@@ -402,6 +402,8 @@ function applyDropPlayer(data: GameData, player: number): GameData {
 
   // If this player was the emperor, transfer to the next non-dropped player clockwise
   if (data.emperorPlayer === player) {
+    // Phase III still ends at the original Emperor's seat, so nobody loses their descendants
+    if (phaseBefore === 'phase_3_descendants') data.descendantsEndSeat ??= player;
     data.emperorPlayer = nextActivePlayerClockwise(data, player);
   }
 
@@ -471,7 +473,7 @@ function applyDropPlayer(data: GameData, player: number): GameData {
           timestamp: logTime()
         });
         data.pendingDecision = null;
-        advanceToNextDescendantPlayer(data);
+        finishChild(data, 'daughter');
       } else if (isActive || proposingPlayer === player) {
         data.pendingDecision = null;
         advanceToNextDescendantPlayer(data);

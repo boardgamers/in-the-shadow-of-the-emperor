@@ -1,4 +1,5 @@
 import { churchInfluenceVotes } from '../../../engine/src/phases/emperor-election.js';
+import { canOfferMarriage } from '../../../engine/src/marriage.js';
 import { thalerCap } from '../../../engine/src/thalers.js';
 import {
   getPlayerHex,
@@ -1124,11 +1125,11 @@ export class ActionsComponent {
     for (const [eId, electorate] of Object.entries(data.electorates) as [ElectorateId, GameData['electorates'][ElectorateId]][]) {
       if (electorate.isClosed) continue;
       electorate.aristocratSpaces.forEach((piece, idx) => {
-        if (piece && 'side' in piece && piece.side === 'baron' && piece.player !== activePlayerId) {
+        if (canOfferMarriage(data, activePlayerId, piece)) {
           eligibleBarons.push({
             electorateId: eId,
             spaceIndex: idx,
-            noble: piece as Aristocrat
+            noble: piece
           });
         }
       });

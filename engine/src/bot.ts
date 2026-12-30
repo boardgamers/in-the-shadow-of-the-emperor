@@ -2,6 +2,7 @@ import { ACTION_CARDS } from './constants.js';
 import { getEligibleElectorChoices, tallyPowerPoints } from './phases/electors.js';
 import { churchInfluenceVotes, votesBreakdown } from './phases/emperor-election.js';
 import { describeNoble, type ClockContext } from './log.js';
+import { canBeDeclined, canOfferMarriage } from './marriage.js';
 import { canEnterSpace } from './pushing.js';
 import { thalerCap } from './thalers.js';
 import type { ActionCardId, ElectorateId, ElectorateState, GameData, Move } from './types.js';
@@ -1084,7 +1085,7 @@ export function choosePhase3Move(data: GameData, player: number): Move {
   for (const electorate of Object.values(data.electorates)) {
     if (electorate.isClosed) continue;
     electorate.aristocratSpaces.forEach((piece, spaceIndex) => {
-      if (!piece || !('side' in piece) || piece.side !== 'baron' || piece.player === player) return;
+      if (!canOfferMarriage(data, player, piece)) return;
       const barons = baronsByPlayer.get(piece.player) ?? [];
       barons.push({ electorate: electorate.id, spaceIndex });
       baronsByPlayer.set(piece.player, barons);
@@ -1095,9 +1096,11 @@ export function choosePhase3Move(data: GameData, player: number): Move {
     .filter(opponent => opponent.id !== player && (baronsByPlayer.get(opponent.id)?.length ?? 0) > 0)
     .sort((a, b) => a.victoryPoints - b.victoryPoints || a.id - b.id);
   // Offer only marriages the opponent is likely to accept (a refusal earns 1 thaler,
-  // not 1 VP), and among those the one that helps their Elector seats least.
+  // not 1 VP) unless they cannot refuse, and among those the one that helps their Elector
+  // seats least.
+  const declinable = canBeDeclined(data.players[player]);
   const willing = (opponent: number) => baronsByPlayer.get(opponent)!
-    .filter(option => acceptsMarriage(data, opponent, option.electorate, option.spaceIndex));
+    .filter(option => !declinable || acceptsMarriage(data, opponent, option.electorate, option.spaceIndex));
   const target = opponents.find(opponent => willing(opponent.id).length > 0);
   if (!target) return { type: 'send_to_convent' };
   const offers = willing(target.id)
