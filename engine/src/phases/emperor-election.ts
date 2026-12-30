@@ -2,6 +2,7 @@
  * Phase VI: Elect Emperor logic
  */
 
+import { featsOf, ROUNDS } from '../achievements.js';
 import type { Aristocrat, ElectorateId, ElectorateState, GameData, Move } from '../types.js';
 import { describeNoble, joinNames, knightOwner, plural, logTime, nextPieceId } from '../log.js';
 import { canEnterSpace, pushOutKnight } from '../pushing.js';
@@ -249,6 +250,14 @@ export function executeEmperorElection(data: GameData): void {
     const oldEmperor = emperor;
     const newEmperor = rival;
     data.emperorPlayer = newEmperor;
+    const dethronedFeats = featsOf(data, oldEmperor);
+    if (dethronedFeats) dethronedFeats.lostThrone = true;
+    const winnerFeats = featsOf(data, newEmperor);
+    if (winnerFeats) {
+      winnerFeats.rivalWins++;
+      winnerFeats.wasEmperor = true;
+      if (data.round === ROUNDS) winnerFeats.wonThroneInFinalRound = true;
+    }
     data.log.push({
       round: data.round,
       phase: 'phase_6_elect_emperor',
@@ -261,6 +270,8 @@ export function executeEmperorElection(data: GameData): void {
     for (const p of data.players) {
       if (!p.dropped && p.id !== newEmperor && p.vote === 'rival' && breakdowns[p.id].total > 0) {
         p.victoryPoints += 1;
+        const voterFeats = featsOf(data, p.id);
+        if (voterFeats) voterFeats.winningVotes++;
         data.log.push({
           round: data.round,
           phase: 'phase_6_elect_emperor',
@@ -316,6 +327,8 @@ export function executeEmperorElection(data: GameData): void {
     }
   } else {
     // Current Emperor retains throne!
+    const loserFeats = featsOf(data, rival);
+    if (loserFeats) loserFeats.rivalLosses++;
     data.log.push({
       round: data.round,
       phase: 'phase_6_elect_emperor',
@@ -328,6 +341,8 @@ export function executeEmperorElection(data: GameData): void {
     for (const p of data.players) {
       if (!p.dropped && p.id !== emperor && p.vote === 'emperor' && breakdowns[p.id].total > 0) {
         p.victoryPoints += 1;
+        const voterFeats = featsOf(data, p.id);
+        if (voterFeats) voterFeats.winningVotes++;
         data.log.push({
           round: data.round,
           phase: 'phase_6_elect_emperor',

@@ -2,6 +2,7 @@
  * Phase II: Aging logic
  */
 
+import { featsOf } from '../achievements.js';
 import { Aristocrat, GameData, GamePhase, LifeStage, Move } from '../types.js';
 import { addLog, describeNoble, joinNames, plural, logTime, nextPieceId } from '../log.js';
 
@@ -80,6 +81,8 @@ export function executeAgingPhase(data: GameData): GameData {
   for (const player of data.players) {
     const deaths = deathsByPlayer[player.id];
     if (deaths.length === 0) continue;
+    const feats = featsOf(data, player.id);
+    if (feats) feats.mostAgingDeaths = Math.max(feats.mostAgingDeaths, deaths.length);
     // Group identical losses: "2 Barons in Marquessate of Brandenburg", not the same phrase twice.
     const groups = new Map<string, { kind: string; location: string; count: number; single: string }>();
     const details: (string | { kind: string; location: string; count: number; single: string })[] = [];

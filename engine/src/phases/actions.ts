@@ -2,6 +2,7 @@
  * Phase IV: Actions logic
  */
 
+import { featsOf, recordCastleFeat } from '../achievements.js';
 import { ACTION_CARDS, ELECTORATES } from '../constants.js';
 import type {
   ActionCardId,
@@ -103,6 +104,7 @@ export function handleActionMove(data: GameData, move: Move, player: number): vo
         // Place at destination
         if (move.to.spaceType === 'castle') {
           toElectorate.castleSpaces[move.to.spaceIndex] = knightPiece;
+          recordCastleFeat(data, player);
         } else {
           pushLog = pushOutKnightWithLog(data, toElectorate, move.to.spaceIndex, player);
           toElectorate.aristocratSpaces[move.to.spaceIndex] = knightPiece;
@@ -133,6 +135,7 @@ export function handleActionMove(data: GameData, move: Move, player: number): vo
 
         if (move.to.spaceType === 'castle') {
           toElectorate.castleSpaces[move.to.spaceIndex] = newKnight;
+          recordCastleFeat(data, player);
         } else {
           pushLog = pushOutKnightWithLog(data, toElectorate, move.to.spaceIndex, player);
           toElectorate.aristocratSpaces[move.to.spaceIndex] = newKnight;
@@ -251,6 +254,7 @@ function executeCardEffect(
 ): void {
   const pState = data.players[player];
   const name = pState.name;
+  const feats = featsOf(data, player);
   // "Ruby used Doctor" or "Ruby used Doctor (free, Köln privilege)"
   const used = (cardName: string) => `${name} used ${cardName}${via ? ` (${via})` : ''}`;
 
@@ -261,6 +265,7 @@ function executeCardEffect(
 
     case 'indulgence':
       pState.victoryPoints += 1;
+      if (feats && !feats.indulgenceRounds.includes(data.round)) feats.indulgenceRounds.push(data.round);
       data.log.push({
         round: data.round,
         phase: 'phase_4_actions',
@@ -366,6 +371,7 @@ function executeCardEffect(
         if (noble.age <= 15) {
           throw new Error('Cannot use Doctor on your own 15-year-old noble (already at minimum age).');
         }
+        if (feats) feats.doctorHeals++;
         // Rejuvenate (-10 years, min 15)
         if (noble.age === 45) noble.age = 35;
         else if (noble.age === 35) noble.age = 25;
@@ -379,6 +385,7 @@ function executeCardEffect(
           timestamp: logTime()
         });
       } else {
+        if (feats) feats.doctorHarms++;
         // Age opponent (+10 years, 45 dies)
         if (noble.age === 15) noble.age = 25;
         else if (noble.age === 25) noble.age = 35;
@@ -392,6 +399,10 @@ function executeCardEffect(
             message: `${used('Doctor')} on ${target}, who was already 45 and died.${isElector ? ` The Elector seat of ${electorate!.name} is now empty.` : ''}`,
             timestamp: logTime()
           });
+          if (feats) {
+            feats.doctorKills++;
+            if (isEmperorTarget) feats.emperorKills++;
+          }
           data.players[noble.player].baronsInSupply++;
           if (isEmperorTarget) data.emperorNoble = null;
           else if (isElectorSlot) electorate!.elector = null;

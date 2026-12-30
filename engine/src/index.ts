@@ -5,6 +5,8 @@
  * All named exports here form the engine API.
  */
 
+import type { AchievementManifest, SeatAchievements } from '@boardgamers/protocol/engine';
+import { achievementManifest, earnedAchievements, featsOf } from './achievements.js';
 import { ELECTORATES, PLAYER_COLORS, PLAYER_COLOR_HEX, ACTION_CARDS } from './constants.js';
 import { initializeGame } from './setup.js';
 import { executeIncomePhase } from './phases/income.js';
@@ -232,6 +234,22 @@ export function scores(data: GameData): number[] {
 }
 
 /**
+ * The achievements this game offers.
+ */
+export function achievementDefinitions(): AchievementManifest {
+  return achievementManifest();
+}
+
+/**
+ * The achievements each seat earned in a finished game. Never changes `data`.
+ * Games started before feats were tracked are replayed to rebuild them.
+ */
+export function achievements(data: GameData): SeatAchievements[] {
+  const canRebuild = !data.feats && ended(data) && !cancelled(data) && data.initMeta && !data.scenarioBase;
+  return earnedAchievements(canRebuild ? replay(data) : data);
+}
+
+/**
  * Returns the current active player(s).
  */
 export function currentPlayer(data: GameData): number | number[] | undefined {
@@ -405,6 +423,8 @@ function applyDropPlayer(data: GameData, player: number): GameData {
     // Phase III still ends at the original Emperor's seat, so nobody loses their descendants
     if (phaseBefore === 'phase_3_descendants') data.descendantsEndSeat ??= player;
     data.emperorPlayer = nextActivePlayerClockwise(data, player);
+    const successorFeats = featsOf(data, data.emperorPlayer);
+    if (successorFeats) successorFeats.wasEmperor = true;
   }
 
   // Early-drop or insufficient-players cancellation

@@ -2,6 +2,7 @@
  * Phase III: Descendants logic
  */
 
+import { featsOf } from '../achievements.js';
 import { childrenPerBirth, type ChildGender } from '../births.js';
 import { ACTION_CARDS } from '../constants.js';
 import type { Aristocrat, ElectorateId, GameData, Move } from '../types.js';
@@ -313,6 +314,8 @@ export function handleDescendantMove(data: GameData, move: Move, player: number)
 function marryDaughter(data: GameData, proposingPlayer: number, baron: Aristocrat): void {
   baron.side = 'couple';
   data.players[proposingPlayer].victoryPoints += 1;
+  const feats = featsOf(data, proposingPlayer);
+  if (feats && !feats.marriedInto.includes(baron.player)) feats.marriedInto.push(baron.player);
 }
 
 function findEligibleBaronsForMarriage(data: GameData, proposingPlayer: number): { electorate: ElectorateId; spaceIndex: number }[] {

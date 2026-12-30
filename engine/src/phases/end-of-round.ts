@@ -2,11 +2,14 @@
  * Phase VIII: End of Round logic
  */
 
+import { recordEndOfRoundFeats } from '../achievements.js';
 import { ACTION_CARDS } from '../constants.js';
 import type { ActionCardId, GameData } from '../types.js';
 import { addLog, joinNames, standings } from '../log.js';
 
 export function executeEndOfRound(data: GameData): void {
+  recordEndOfRoundFeats(data);
+
   // 1. Transfer current-round action cards to in-play for descendants in next round
   for (const player of data.players) {
     if (player.dropped) {

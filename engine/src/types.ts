@@ -169,6 +169,48 @@ export type HistoryEntry =
       now?: number;
     };
 
+/** What a seat has done so far that counts towards achievements. */
+export interface PlayerFeats {
+  /** Opponents whose Barons married the seat's Daughters, each listed once. */
+  marriedInto: number[];
+  /** Opponents' nobles killed with the Doctor's effect. */
+  doctorKills: number;
+  /** Elections won as the Rival. */
+  rivalWins: number;
+  /** Elections in which the seat scored for voting for the winner. */
+  winningVotes: number;
+  startedAsEmperor: boolean;
+  wasEmperor: boolean;
+  /** Lost an election as the Emperor. */
+  lostThrone: boolean;
+  /** Held Trier, Köln and Mainz together at the end of some round. */
+  heldAllArchdioceses: boolean;
+  /** Most cities, of any owner, in the electorates the seat held at the end of a round. */
+  mostCitiesRuled: number;
+  /** Times the Doctor's effect was used on the seat's own nobles. */
+  doctorHeals: number;
+  /** Times the Doctor's effect was used on opponents' nobles, deadly or not. */
+  doctorHarms: number;
+  /** Opponents' Emperor nobles killed with the Doctor's effect. */
+  emperorKills: number;
+  /** Rounds in which the seat used Indulgence. */
+  indulgenceRounds: number[];
+  /** Per electorate, the number of rounds the seat ended as its Elector. */
+  electorRounds: Partial<Record<ElectorateId, number>>;
+  /** Had the lowest score, alone or tied, at the end of round 3. */
+  lastAfterRound3: boolean;
+  /** Elections lost as the Rival. */
+  rivalLosses: number;
+  /** Won the throne as the Rival in the final round. */
+  wonThroneInFinalRound: boolean;
+  /** Had knights on three castles at the same time. */
+  heldThreeCastles: boolean;
+  /** Most of the seat's nobles to die in one Aging phase. */
+  mostAgingDeaths: number;
+  /** Ended a round with their Gray Eminence as an Elector. */
+  grayEminenceElector: boolean;
+}
+
 export interface GameData {
   round: number; // 1 to 5
   phase: GamePhase;
@@ -198,6 +240,8 @@ export interface GameData {
   setupTurn?: number;
   setupOrder?: number[];
   cancelled?: boolean;
+  /** Per seat, for achievements. Missing in games started before they existed. */
+  feats?: PlayerFeats[];
   initMeta?: InitMeta;
   history?: HistoryEntry[];
   /** Standalone starting snapshot for analysis scenarios (used by replay inside analysis). */

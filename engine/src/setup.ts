@@ -10,6 +10,7 @@ import {
   GameData,
   PlayerState
 } from './types.js';
+import { createFeats } from './achievements.js';
 import { logTime } from './log.js';
 
 export function initializeGame(
@@ -146,6 +147,7 @@ export function initializeGame(
         timestamp: logTime()
       }
     ],
+    feats: createFeats(playerCount, startingPlayer),
     options,
     seed
   };

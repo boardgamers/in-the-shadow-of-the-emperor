@@ -5,7 +5,7 @@ Concise guide for **In the Shadow of the Emperor** (`boardgamers/in-the-shadow-o
 ## BGS status & layout
 
 - **BGS game slug:** `in-the-shadow-of-the-emperor`, version **1**, currently **private** (`public: false`). Preserve live visibility and unrelated metadata on updates.
-- `engine/` — ESM TypeScript engine (`@boardgamers/in-the-shadow-of-the-emperor-engine`, entry `dist/index.js`, zero runtime deps). Exports required BGS hooks plus `moveAI`, `setPlayerMetaData`, `playerColors`, `round`, `cancelled`, `stripSecret`, `replay`, `canUndoMove`, `canLaunchAnalysisMode`, `createAnalysis`, `createAnalysisScenario`.
+- `engine/` — ESM TypeScript engine (`@boardgamers/in-the-shadow-of-the-emperor-engine`, entry `dist/index.js`, zero runtime deps). Exports required BGS hooks plus `moveAI`, `setPlayerMetaData`, `playerColors`, `round`, `cancelled`, `stripSecret`, `replay`, `canUndoMove`, `canLaunchAnalysisMode`, `createAnalysis`, `createAnalysisScenario`, `achievementDefinitions`, `achievements`.
 - `viewer/` — Vite IIFE viewer (`window.inTheShadowOfTheEmperor`, `dist/viewer.iife.js`, `dist/viewer.css`, `dist/board.webp`, `dist/locales/*.json`). English lives in `viewer/src/locales/en.ts`; the 19 other BGS locales live in `viewer/public/locales/<lang>.json`.
 - `docs/admin/` — Pictogram (`pictogram.svg`) and localized CMS rules (`rules.md`, `rules/<lang>.md`).
 
@@ -24,6 +24,7 @@ cd viewer && npm run typecheck && npm run build
 - **Determinism:** Never use `Math.random()` or `Date.now()` in `engine/src/` (including `bot.ts`). Use seeded PRNGs and `logTime()`.
 - **Hidden information:** During `phase_6_elect_emperor`, keep unrevealed votes out of `stripSecret`, `logSlice`, `history`, and `createAnalysisScenario`.
 - **Replay & drops:** `logLength(data)` equals `data.history.length`, aligned with `replay(data, { to })`. Early drops (`manual_setup`, round 1, or <2 remaining players) set `cancelled` and `ended`.
+- **Achievements:** Definitions and conditions live in `engine/src/achievements.ts`; phases record progress in `data.feats`. Increment the manifest `revision` on any definition change and never reuse an id for a different challenge.
 - **I18n & appearance:** Keep all 20 BGS locale catalogs in sync with `viewer/src/locales/en.ts` (including RTL for `fa`). Honor `preferences.bgs` colors/badges/symbols, `colorBlind`, light/dark theme, `platformChat` (hidden in `analysis`), and mobile layouts without scroll traps.
 - **Board art note:** `viewer/public/board.webp` (`pic153824.webp`) is a publisher board scan; replace with original artwork before making the game public if required.
 
