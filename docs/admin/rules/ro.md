@@ -18,7 +18,7 @@ Imperiul este alcătuit din **7 Electorate**:
 
 *(Într-un joc în 2 jucători, 1 electorat ecleziastic și 1 electorat secular rămân închise pe toată durata partidei.)*
 
-Fiecare jucător începe cu **7 taleri** (până la o limită de 12, sau 15 cât timp deține privilegiul Boemiei), **7 nobili** (cu două fețe: **Baron** necăsătorit sau **Cuplu** căsătorit, vârste 15 / 25 / 35 / 45), **3 cavaleri** și **3 orașe**. Un jucător începe ca **Împărat**, cu un Baron de 45 de ani pe tronul imperial.
+Fiecare jucător începe cu **7 taleri** (până la o limită de 12), **7 nobili** (cu două fețe: **Baron** necăsătorit sau **Cuplu** căsătorit, vârste 15 / 25 / 35 / 45), **3 cavaleri** și **3 orașe**. Un jucător începe ca **Împărat**, cu un Baron de 45 de ani pe tronul imperial.
 
 ---
 
@@ -27,48 +27,48 @@ Fiecare jucător începe cu **7 taleri** (până la o limită de 12, sau 15 cât
 Runda 1 începe direct la **Faza IV** (pregătirea jocului reprezintă Fazele I–III). În Rundele 2–5 se joacă toate cele opt faze, în ordine:
 
 ### I. Venituri
-- Fiecare jucător primește **1 taler** plus **1 taler pentru fiecare oraș propriu** de pe tablă (până la limita sa de taleri).
-- **Împăratul** primește în plus **1 taler pentru fiecare Oraș Imperial** de pe tablă.
+- Fiecare jucător primește **6 taleri** plus **1 taler pentru fiecare oraș propriu** de pe tablă (până la limita sa de taleri).
+- Fiecare **Elector** primește în plus **1 taler pentru fiecare oraș al altui jucător** din electoratul său, iar Electorul Saxoniei primește **încă 2**.
 
 ### II. Îmbătrânire
 - Fiecare nobil de pe tablă (inclusiv Electorii și Împăratul) îmbătrânește cu **10 ani**: 15 → 25 → 35 → 45.
 - Nobilii care aveau deja **45 de ani** mor și se întorc în rezerva proprietarului lor.
-- Dacă **Împăratul moare**, jucătorul care îl deține promovează imediat pe tron unul dintre nobilii săi rămași pe tablă care nu este Elector (dacă nu are niciunul, tronul rămâne vacant până la Faza VI).
+- Dacă **Împăratul moare**, jucătorul care îl deține promovează imediat pe tron unul dintre nobilii săi rămași pe tablă care nu este Elector (dacă nu are niciunul, un Baron de 45 de ani din rezerva sa ocupă tronul).
 
 ### III. Urmași
 Folosind cărțile de acțiune cumpărate în runda **anterioară** (începând cu Împăratul, în sensul acelor de ceasornic):
-- **Cărțile albastre** oferă **Fii**: pentru fiecare carte albastră, plasează un Baron de 15 ani din rezerva ta pe orice spațiu de aristocrat disponibil.
-- **Cărțile roz** oferă **Fiice**: pentru fiecare carte roz, fie cere în căsătorie un Baron necăsătorit al unui adversar aflat pe un spațiu de aristocrat (dacă acceptă, acel Baron se întoarce pe fața de **Cuplu** și primești **+1 PV**; dacă refuză, propune altuia sau trimite-o la mănăstire), fie trimite-o la mănăstire pentru **+1 taler**.
+- **Mai multe cărți albastre decât roz**: ai un **Fiu**. Plasează un Baron de 15 ani din rezerva ta pe orice spațiu de aristocrat disponibil (poate împinge un cavaler dacă acel electorat nu are niciun spațiu liber).
+- **Altfel, cu cel puțin o carte roz**: ai o **Fiică**. Fie ofer-o în căsătorie unui Baron necăsătorit al unui adversar aflat pe un spațiu de aristocrat, fie trimite-o la mănăstire pentru **+1 taler**. Dacă oferta este acceptată, acel Baron se întoarce pe fața de **Cuplu** și primești **+1 PV**; dacă este refuzată, ea intră la mănăstire (**+1 taler**). Doar cu cărți neutre nu ai niciun urmaș.
 
 ### IV. Acțiuni
 Începând cu Împăratul și continuând în sensul acelor de ceasornic, jucătorii efectuează **o acțiune pe tură** până când toți au spus pas:
-- **Cumpărarea unei cărți de acțiune** din piață (plătește costul în taleri; poți cumpăra fiecare tip de carte o singură dată pe rundă):
-  - **Rival** *(0, neutră)*: îl provoacă pe Împărat în Faza VI (nu poate fi cumpărată de Împărat).
+- **Cumpărarea unei cărți de acțiune** din piață (plătește costul în taleri; fiecare tip de carte are un număr limitat de exemplare pe rundă):
+  - **Rival** *(0, neutră)*: îl provoacă pe Împărat în Faza VI (nu poate fi cumpărată de Împărat; dacă o iei, Faza IV se încheie pentru tine).
   - **Doctor** *(1, albastră)*: întinerește unul dintre nobilii tăi cu 10 ani (min. 15) sau îmbătrânește nobilul unui adversar cu 10 ani (la 45 moare).
-  - **Mutare** *(1, albastră)*: mută unul dintre nobilii tăi pe un alt spațiu de aristocrat disponibil (poate împinge un cavaler dacă nu există niciun spațiu liber).
-  - **Papă** *(1, albastră)*: acordă un vot ecleziastic suplimentar (valorează 2 voturi în alegerile imperiale).
-  - **Influență Bisericească** *(2, albastră)*: în Faza VI, un Elector ecleziastic ales exprimă **2 voturi** în loc de 1.
+  - **Mutare** *(1, albastră)*: mută unul dintre nobilii tăi pe un spațiu de aristocrat disponibil din alt electorat (poate împinge un cavaler dacă nu există niciun spațiu liber acolo).
+  - **Papă** *(1, albastră)*: **+1 vot** în alegerile imperiale, nelegat de niciun electorat.
+  - **Influență Bisericească** *(2, albastră)*: în Faza VI, alege un electorat ecleziastic: Electorul său primește **+1 vot**, plus **+1 vot** pentru fiecare nobil și cavaler al aceluiași jucător de acolo.
   - **Excomunicare** *(1, albastră)*: în Faza VI, un Elector secular ales își pierde votul.
   - **Indulgență** *(2, albastră)*: oferă **+1 PV** imediat.
   - **Permis** *(3 Baron / 5 Cuplu, roz)*: plasează un nou Baron sau Cuplu de 15 ani din rezervă pe un spațiu de aristocrat disponibil.
   - **Ordonanță** *(4, roz)*: construiește unul dintre orașele tale pe un spațiu de oraș liber. Oferă **+1 PV** pentru primul oraș, **+1 PV** pentru al 2-lea și **+2 PV** pentru al 3-lea.
   - **Promovare** *(2, roz)*: înlocuiește unul dintre cavalerii tăi de pe un spațiu de aristocrat cu un Baron de 15 ani din rezervă.
-  - **Fiica unui Rege Străin** *(2, roz)*: întoarce unul dintre Baronii tăi necăsătoriți pe fața de **Cuplu**.
+  - **Fiica unui Rege Străin** *(2, roz)*: întoarce unul dintre Baronii tăi necăsătoriți pe fața de **Cuplu** (nu un Elector ecleziastic).
   - **Cavaler** *(1, neutră)*: plasează un cavaler din rezervă sau mută un cavaler existent pe un spațiu de aristocrat ori castel. Cavalerii din castele nu pot fi împinși afară.
 - **Folosirea unui privilegiu de Electorat** *(gratuit, o dată pe rundă per Elector pe care îl controlezi)*:
-  - **Trier**: cumpără din piață o carte de acțiune epuizată.
+  - **Trier**: plătește costul unei cărți de acțiune epuizate din Faza IV și folosește-o imediat.
   - **Köln**: efect gratuit de Doctor.
-  - **Mainz**: oferă automat **+1 PV** la alegerea în Mainz în Faza V.
-  - **Rin**: Mutare gratuită a unui nobil.
-  - **Saxonia**: plasare sau mutare gratuită a unui cavaler.
+  - **Mainz**: automat: cine deține locul după Faza V primește **+1 PV** în fiecare rundă.
+  - **Rin**: plasează gratuit un Baron de 15 ani din rezerva ta pe un spațiu de aristocrat disponibil.
+  - **Saxonia**: automat: **+2 taleri** în Faza I.
   - **Brandenburg**: plasează **Eminența Cenușie** (un Baron de 45 de ani care adaugă +1 punct de putere în Faza V).
-  - **Boemia**: ridică limita ta de taleri la **15** și îți permite să iei **+2 taleri**.
+  - **Boemia**: automat: Electorul tău exprimă **2 voturi** în loc de 1 în alegerile imperiale.
 - **Pas**: te retragi din Faza IV pentru restul rundei.
 
 ### V. Noi Electori
 Fiecare electorat deschis totalizează **Punctele de Putere (PP)** ale fiecărui jucător:
 - **Baron**: 1 PP · **Cuplu**: 2 PP · **Cavaler**: 1 PP · **Oraș propriu**: 1 PP · **Oraș Imperial**: 1 PP (pentru Împărat) · **Eminența Cenușie**: 1 PP.
-- Jucătorul cu cel mai mare număr strict de PP devine **Elector** (Împăratul departajează egalitățile), mută unul dintre nobilii săi eligibili din acel electorat pe spațiul de Elector și primește **+2 PV** (plus **+1 PV** în Mainz). Reține: doar **Baronii** pot ocupa Electorate ecleziastice.
+- Jucătorul cu cel mai mare număr strict de PP devine **Elector** (Împăratul departajează egalitățile), mută unul dintre nobilii săi eligibili din acel electorat pe spațiul de Elector și primește **+2 PV** (plus **+1 PV** în Mainz). Reține: doar **Baronii** pot ocupa Electorate ecleziastice. Un Elector care își păstrează locul nu aduce din nou cele +2 PV. Dacă jucătorul cu cele mai multe PP nu are acolo un nobil eligibil, locul rămâne gol.
 
 ### VI. Alegerea Imperială
 - Dacă **nimeni nu a cumpărat cartea Rival**, Împăratul actual păstrează tronul fără opoziție.

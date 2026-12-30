@@ -18,7 +18,7 @@ Trò chơi kéo dài **5 vòng**. Người chơi có nhiều **Điểm Chiến t
 
 *(Trong ván 2 người chơi, 1 tuyển hầu quốc giáo hội và 1 tuyển hầu quốc thế tục sẽ bị đóng trong suốt cả ván.)*
 
-Mỗi người chơi bắt đầu với **7 thaler** (giới hạn tối đa 12, hoặc 15 khi đang nắm đặc quyền của Bohemia), **7 quý tộc** (hai mặt: **Nam tước** độc thân hoặc **Cặp vợ chồng** đã kết hôn, các độ tuổi 15 / 25 / 35 / 45), **3 hiệp sĩ** và **3 thành phố**. Một người chơi khởi đầu với vai trò **Hoàng đế**, có một Nam tước 45 tuổi ngồi trên ngai vàng Đế quốc.
+Mỗi người chơi bắt đầu với **7 thaler** (giới hạn tối đa 12), **7 quý tộc** (hai mặt: **Nam tước** độc thân hoặc **Cặp vợ chồng** đã kết hôn, các độ tuổi 15 / 25 / 35 / 45), **3 hiệp sĩ** và **3 thành phố**. Một người chơi khởi đầu với vai trò **Hoàng đế**, có một Nam tước 45 tuổi ngồi trên ngai vàng Đế quốc.
 
 ---
 
@@ -27,48 +27,48 @@ Mỗi người chơi bắt đầu với **7 thaler** (giới hạn tối đa 12,
 Vòng 1 bắt đầu ngay từ **Giai đoạn IV** (bố trí ban đầu đại diện cho các Giai đoạn I–III). Các vòng 2–5 chơi lần lượt cả tám giai đoạn theo thứ tự:
 
 ### I. Thu nhập
-- Mỗi người chơi nhận **1 thaler** cộng thêm **1 thaler cho mỗi thành phố của mình** trên bàn chơi (tối đa đến giới hạn thaler của họ).
-- **Hoàng đế** cũng nhận thêm **1 thaler cho mỗi Thành phố Đế quốc** trên bàn chơi.
+- Mỗi người chơi nhận **6 thaler** cộng thêm **1 thaler cho mỗi thành phố của mình** trên bàn chơi (tối đa đến giới hạn thaler của họ).
+- Mỗi **Tuyển hầu tước** cũng nhận thêm **1 thaler cho mỗi thành phố của người chơi khác** trong tuyển hầu quốc của mình, và Tuyển hầu tước Saxony nhận **thêm 2** nữa.
 
 ### II. Lão hóa
 - Mọi quý tộc trên bàn chơi (bao gồm cả các Tuyển hầu tước và Hoàng đế) đều tăng thêm **10 tuổi**: 15 → 25 → 35 → 45.
 - Các quý tộc vốn đã **45 tuổi** sẽ qua đời và trở về kho dự trữ của chủ sở hữu.
-- Nếu **Hoàng đế qua đời**, người chơi sở hữu ngay lập tức đưa một trong các quý tộc không phải Tuyển hầu tước còn lại của mình trên bàn chơi lên ngai vàng (nếu không còn ai, ngai vàng bỏ trống cho đến Giai đoạn VI).
+- Nếu **Hoàng đế qua đời**, người chơi sở hữu ngay lập tức đưa một trong các quý tộc không phải Tuyển hầu tước còn lại của mình trên bàn chơi lên ngai vàng (nếu không còn ai, một Nam tước 45 tuổi từ kho dự trữ của họ lên ngai vàng).
 
 ### III. Hậu duệ
 Sử dụng các lá bài hành động đã mua ở vòng **trước** (bắt đầu từ Hoàng đế, theo chiều kim đồng hồ):
-- **Lá bài xanh lam** sinh **Con trai**: với mỗi lá xanh lam, đặt một Nam tước 15 tuổi từ kho dự trữ của bạn vào bất kỳ ô quý tộc trống nào.
-- **Lá bài hồng** sinh **Con gái**: với mỗi lá hồng, bạn có thể cầu hôn một Nam tước độc thân của đối thủ đang ở trên ô quý tộc (nếu được chấp nhận, Nam tước đó lật sang mặt **Cặp vợ chồng** và bạn ghi **+1 VP**; nếu bị từ chối, hãy cầu hôn người khác hoặc gửi cô ấy vào tu viện) hoặc gửi cô ấy vào tu viện để nhận **+1 thaler**.
+- **Nhiều lá xanh lam hơn lá hồng**: bạn có một **Con trai**. Đặt một Nam tước 15 tuổi từ kho dự trữ của bạn vào bất kỳ ô quý tộc trống nào (có thể đẩy một hiệp sĩ ra nếu tuyển hầu quốc đó không còn ô trống).
+- **Nếu không, và có ít nhất một lá hồng**: bạn có một **Con gái**. Hãy đề nghị gả cô ấy cho một Nam tước độc thân của đối thủ đang ở trên ô quý tộc, hoặc gửi cô ấy vào tu viện để nhận **+1 thaler**. Nếu được chấp nhận, Nam tước đó lật sang mặt **Cặp vợ chồng** và bạn ghi **+1 VP**; nếu bị từ chối, cô ấy vào tu viện (**+1 thaler**). Chỉ có lá trung lập thì không có hậu duệ.
 
 ### IV. Hành động
 Bắt đầu từ Hoàng đế và tiếp tục theo chiều kim đồng hồ, mỗi người chơi thực hiện **một hành động mỗi lượt** cho đến khi tất cả đều bỏ lượt:
-- **Mua một Lá bài Hành động** từ chợ (trả chi phí bằng thaler; mỗi loại bài chỉ được mua tối đa một lần mỗi vòng):
-  - **Đối thủ** *(0, trung lập)*: thách đấu Hoàng đế ở Giai đoạn VI (Hoàng đế không được mua lá này).
+- **Mua một Lá bài Hành động** từ chợ (trả chi phí bằng thaler; mỗi loại bài có số lượng giới hạn mỗi vòng):
+  - **Đối thủ** *(0, trung lập)*: thách đấu Hoàng đế ở Giai đoạn VI (Hoàng đế không được mua lá này; lấy lá này sẽ kết thúc Giai đoạn IV của bạn).
   - **Thầy thuốc** *(1, xanh lam)*: làm một quý tộc của bạn trẻ đi 10 tuổi (tối thiểu 15) hoặc làm một quý tộc của đối thủ già đi 10 tuổi (45 tuổi sẽ qua đời).
-  - **Di chuyển** *(1, xanh lam)*: di chuyển một quý tộc của bạn sang một ô quý tộc trống khác (có thể đẩy một hiệp sĩ ra nếu không còn ô trống).
-  - **Giáo hoàng** *(1, xanh lam)*: cấp thêm một phiếu bầu giáo hội (tính bằng 2 phiếu trong cuộc bầu cử Hoàng đế).
-  - **Ảnh hưởng Giáo hội** *(2, xanh lam)*: trong Giai đoạn VI, một Tuyển hầu tước giáo hội được chọn sẽ bỏ **2 phiếu** thay vì 1.
+  - **Di chuyển** *(1, xanh lam)*: di chuyển một quý tộc của bạn sang một ô quý tộc trống ở tuyển hầu quốc khác (có thể đẩy một hiệp sĩ ra nếu ở đó không còn ô trống).
+  - **Giáo hoàng** *(1, xanh lam)*: **+1 phiếu** trong cuộc bầu cử Hoàng đế, không gắn với tuyển hầu quốc nào.
+  - **Ảnh hưởng Giáo hội** *(2, xanh lam)*: trong Giai đoạn VI, chọn một tuyển hầu quốc giáo hội: Tuyển hầu tước ở đó được **+1 phiếu**, cộng thêm **+1 phiếu** cho mỗi quý tộc và hiệp sĩ của cùng người chơi tại đó.
   - **Vạ tuyệt thông** *(1, xanh lam)*: trong Giai đoạn VI, một Tuyển hầu tước thế tục được chọn bị mất quyền bỏ phiếu.
   - **Phép ân xá** *(2, xanh lam)*: ghi ngay **+1 VP**.
   - **Giấy phép** *(3 Nam tước / 5 Cặp vợ chồng, hồng)*: đặt một Nam tước hoặc Cặp vợ chồng 15 tuổi mới từ kho dự trữ vào một ô quý tộc trống.
   - **Sắc lệnh** *(4, hồng)*: xây một thành phố của bạn vào ô thành phố trống. Ghi **+1 VP** cho thành phố thứ 1, **+1 VP** cho thành phố thứ 2 và **+2 VP** cho thành phố thứ 3.
   - **Thăng chức** *(2, hồng)*: thay một hiệp sĩ của bạn trên ô quý tộc bằng một Nam tước 15 tuổi từ kho dự trữ.
-  - **Công chúa Ngoại bang** *(2, hồng)*: lật một Nam tước độc thân của bạn thành **Cặp vợ chồng**.
+  - **Công chúa Ngoại bang** *(2, hồng)*: lật một Nam tước độc thân của bạn thành **Cặp vợ chồng** (không phải Tuyển hầu tước giáo hội).
   - **Hiệp sĩ** *(1, trung lập)*: đặt một hiệp sĩ từ kho dự trữ hoặc di chuyển một hiệp sĩ sẵn có vào ô quý tộc hoặc ô lâu đài. Hiệp sĩ trên lâu đài không thể bị đẩy ra.
 - **Dùng Đặc quyền Tuyển hầu quốc** *(miễn phí, mỗi vòng một lần cho mỗi Tuyển hầu tước bạn kiểm soát)*:
-  - **Trier**: mua một lá bài hành động đã hết hàng trên chợ.
+  - **Trier**: trả chi phí của một lá bài hành động Giai đoạn IV đã hết hàng và sử dụng ngay.
   - **Köln**: kích hoạt hiệu ứng Thầy thuốc miễn phí.
-  - **Mainz**: tự động ghi **+1 VP** khi thắng cử Tuyển hầu tước Mainz ở Giai đoạn V.
-  - **Rhein**: Di chuyển miễn phí một quý tộc.
-  - **Saxony**: đặt hoặc di chuyển Hiệp sĩ miễn phí.
+  - **Mainz**: tự động: ai giữ ghế sau Giai đoạn V sẽ ghi **+1 VP** mỗi vòng.
+  - **Rhein**: đặt miễn phí một Nam tước 15 tuổi từ kho dự trữ của bạn vào một ô quý tộc trống.
+  - **Saxony**: tự động: **+2 thaler** ở Giai đoạn I.
   - **Brandenburg**: đặt **Quyền thần Xám** (một Nam tước 45 tuổi cộng +1 điểm quyền lực ở Giai đoạn V).
-  - **Bohemia**: nâng giới hạn thaler của bạn lên **15** và cho phép bạn lấy **+2 thaler**.
+  - **Bohemia**: tự động: Tuyển hầu tước của bạn bỏ **2 phiếu** thay vì 1 trong cuộc bầu cử Hoàng đế.
 - **Bỏ lượt**: rút khỏi Giai đoạn IV trong phần còn lại của vòng chơi.
 
 ### V. Tuyển hầu tước mới
 Mỗi tuyển hầu quốc đang mở tính tổng **Điểm Quyền lực (PP)** của từng người chơi:
 - **Nam tước**: 1 PP · **Cặp vợ chồng**: 2 PP · **Hiệp sĩ**: 1 PP · **Thành phố của mình**: 1 PP · **Thành phố Đế quốc**: 1 PP (cho Hoàng đế) · **Quyền thần Xám**: 1 PP.
-- Người chơi có tổng PP cao hơn hẳn mọi người khác trở thành **Tuyển hầu tước** (Hoàng đế phân xử khi hòa), di chuyển một quý tộc hợp lệ của mình trong tuyển hầu quốc đó lên ô Tuyển hầu tước và ghi **+2 VP** (cộng thêm **+1 VP** tại Mainz). Hãy nhớ: chỉ **Nam tước** mới có thể giữ chức ở các Tuyển hầu quốc giáo hội.
+- Người chơi có tổng PP cao hơn hẳn mọi người khác trở thành **Tuyển hầu tước** (Hoàng đế phân xử khi hòa), di chuyển một quý tộc hợp lệ của mình trong tuyển hầu quốc đó lên ô Tuyển hầu tước và ghi **+2 VP** (cộng thêm **+1 VP** tại Mainz). Hãy nhớ: chỉ **Nam tước** mới có thể giữ chức ở các Tuyển hầu quốc giáo hội. Tuyển hầu tước giữ được ghế không ghi lại +2 VP. Nếu người chơi có nhiều PP nhất không có quý tộc hợp lệ tại đó, ghế sẽ bỏ trống.
 
 ### VI. Bầu cử Hoàng đế
 - Nếu **không ai mua lá Đối thủ**, Hoàng đế hiện tại tiếp tục giữ ngai vàng không cần bầu cử.

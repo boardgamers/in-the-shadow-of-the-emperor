@@ -18,7 +18,7 @@ L'Impero è composto da **7 Elettorati**:
 
 *(In una partita a 2 giocatori, 1 elettorato ecclesiastico e 1 elettorato secolare restano chiusi per l'intera partita.)*
 
-Ogni giocatore inizia con **7 talleri** (limite massimo di 12, o 15 se si possiede il privilegio della Boemia), **7 nobili** (a doppia faccia: **Barone** celibe o **Coppia** sposata, età 15 / 25 / 35 / 45), **3 cavalieri** e **3 città**. Un giocatore inizia come **Imperatore** con un Barone di 45 anni sul trono imperiale.
+Ogni giocatore inizia con **7 talleri** (limite massimo di 12), **7 nobili** (a doppia faccia: **Barone** celibe o **Coppia** sposata, età 15 / 25 / 35 / 45), **3 cavalieri** e **3 città**. Un giocatore inizia come **Imperatore** con un Barone di 45 anni sul trono imperiale.
 
 ---
 
@@ -27,48 +27,48 @@ Ogni giocatore inizia con **7 talleri** (limite massimo di 12, o 15 se si possie
 Il round 1 inizia direttamente dalla **Fase IV** (la preparazione rappresenta le Fasi I–III). Nei round 2–5 si giocano tutte e otto le fasi in ordine:
 
 ### I. Rendite
-- Ogni giocatore riceve **1 tallero** più **1 tallero per ogni propria città** sul tabellone (fino al proprio limite di talleri).
-- L'**Imperatore** riceve inoltre **1 tallero per ogni Città Imperiale** sul tabellone.
+- Ogni giocatore riceve **6 talleri** più **1 tallero per ogni propria città** sul tabellone (fino al proprio limite di talleri).
+- Ogni **Elettore** riceve inoltre **1 tallero per ogni città di un altro giocatore** nel proprio elettorato, e l'Elettore di Sassonia ne riceve **altri 2**.
 
 ### II. Invecchiamento
 - Ogni nobile sul tabellone (inclusi gli Elettori e l'Imperatore) invecchia di **10 anni**: 15 → 25 → 35 → 45.
 - I nobili che avevano già **45 anni** muoiono e tornano nella riserva del proprio giocatore.
-- Se l'**Imperatore muore**, il proprietario promuove immediatamente sul trono uno dei propri nobili rimasti sul tabellone che non sia Elettore (se non ne ha nessuno, il trono resta vacante fino alla Fase VI).
+- Se l'**Imperatore muore**, il proprietario promuove immediatamente sul trono uno dei propri nobili rimasti sul tabellone che non sia Elettore (se non ne ha nessuno, sale al trono un Barone di 45 anni dalla sua riserva).
 
 ### III. Discendenza
 Usando le carte azione acquistate nel round **precedente** (a partire dall'Imperatore, in senso orario):
-- Le **carte blu** concedono **Figli**: per ogni carta blu, colloca un Barone di 15 anni dalla tua riserva in uno spazio aristocratico disponibile.
-- Le **carte rosa** concedono **Figlie**: per ogni carta rosa, proponi matrimonio a un Barone celibe avversario su uno spazio aristocratico (se accetta, quel Barone viene girato sul lato **Coppia** e ottieni **+1 PV**; se rifiuta, proponi a un altro o mandala in convento) oppure mandala in convento per **+1 tallero**.
+- **Più carte blu che rosa**: hai un **Figlio**. Colloca un Barone di 15 anni dalla tua riserva in uno spazio aristocratico disponibile (può scalzare un cavaliere se in quell'elettorato non ci sono spazi vuoti).
+- **Altrimenti, con almeno una carta rosa**: hai una **Figlia**. Offrila in matrimonio a un Barone celibe avversario su uno spazio aristocratico oppure mandala in convento per **+1 tallero**. Se l'offerta è accettata, quel Barone viene girato sul lato **Coppia** e ottieni **+1 PV**; se è rifiutata, entra in convento (**+1 tallero**). Con sole carte neutre non c'è alcun discendente.
 
 ### IV. Azioni
 A partire dall'Imperatore e procedendo in senso orario, i giocatori svolgono **un'azione per turno** finché tutti non hanno passato:
-- **Acquistare una carta azione** dal mercato (pagane il costo in talleri; puoi acquistare ciascun tipo di carta una sola volta per round):
-  - **Rivale** *(0, neutra)*: sfida l'Imperatore nella Fase VI (non può essere acquistata dall'Imperatore).
+- **Acquistare una carta azione** dal mercato (pagane il costo in talleri; ogni tipo di carta è disponibile in un numero limitato di copie per round):
+  - **Rivale** *(0, neutra)*: sfida l'Imperatore nella Fase VI (non può essere acquistata dall'Imperatore; prenderla termina la tua Fase IV).
   - **Medico** *(1, blu)*: ringiovanisce di 10 anni uno dei tuoi nobili (min. 15) oppure invecchia di 10 anni un nobile avversario (a 45 muore).
-  - **Spostamento** *(1, blu)*: sposta uno dei tuoi nobili in un altro spazio aristocratico disponibile (può scalzare un cavaliere se non ci sono spazi vuoti).
-  - **Papa** *(1, blu)*: conferisce un voto ecclesiastico extra (vale 2 voti nell'elezione imperiale).
-  - **Influenza Ecclesiastica** *(2, blu)*: nella Fase VI, un Elettore ecclesiastico scelto esprime **2 voti** invece di 1.
+  - **Spostamento** *(1, blu)*: sposta uno dei tuoi nobili in uno spazio aristocratico disponibile di un altro elettorato (può scalzare un cavaliere se lì non ci sono spazi vuoti).
+  - **Papa** *(1, blu)*: **+1 voto** nell'elezione imperiale, non legato ad alcun elettorato.
+  - **Influenza Ecclesiastica** *(2, blu)*: nella Fase VI, scegli un elettorato ecclesiastico: il suo Elettore ottiene **+1 voto**, più **+1 voto** per ogni nobile e cavaliere dello stesso giocatore presente lì.
   - **Scomunica** *(1, blu)*: nella Fase VI, un Elettore secolare scelto perde il proprio voto.
   - **Indulgenza** *(2, blu)*: assegna subito **+1 PV**.
   - **Permesso** *(3 Barone / 5 Coppia, rosa)*: piazza un nuovo Barone o una nuova Coppia di 15 anni dalla riserva in uno spazio aristocratico disponibile.
   - **Ordinanza** *(4, rosa)*: costruisce una delle tue città in uno spazio città vuoto. Assegna **+1 PV** per la 1ª città, **+1 PV** per la 2ª e **+2 PV** per la 3ª.
   - **Promozione** *(2, rosa)*: sostituisce uno dei tuoi cavalieri su uno spazio aristocratico con un Barone di 15 anni dalla riserva.
-  - **Figlia di un Re Straniero** *(2, rosa)*: gira uno dei tuoi Baroni celibi sul lato **Coppia**.
+  - **Figlia di un Re Straniero** *(2, rosa)*: gira uno dei tuoi Baroni celibi sul lato **Coppia** (non un Elettore ecclesiastico).
   - **Cavaliere** *(1, neutra)*: piazza un cavaliere dalla riserva o sposta un cavaliere esistente in uno spazio aristocratico o castello. I cavalieri nei castelli non possono essere scalzati.
 - **Usare un privilegio di Elettorato** *(gratis, una volta per round per ogni Elettore controllato)*:
-  - **Treviri**: acquista una carta azione esaurita dal mercato.
+  - **Treviri**: paga il costo di una carta azione esaurita della Fase IV e usala immediatamente.
   - **Colonia**: effetto gratuito del Medico.
-  - **Magonza**: assegna automaticamente **+1 PV** quando vieni eletto a Magonza nella Fase V.
-  - **Reno**: Spostamento gratuito di un nobile.
-  - **Sassonia**: piazzamento o spostamento gratuito di un cavaliere.
+  - **Magonza**: automatico: chi occupa il seggio dopo la Fase V ottiene **+1 PV** in ogni round.
+  - **Reno**: piazza gratuitamente un Barone di 15 anni dalla tua riserva in uno spazio aristocratico disponibile.
+  - **Sassonia**: automatico: **+2 talleri** nella Fase I.
   - **Brandeburgo**: piazza l'**Eminenza Grigia** (un Barone di 45 anni che aggiunge +1 punto potere nella Fase V).
-  - **Boemia**: aumenta il tuo limite di talleri a **15** e ti permette di prendere **+2 talleri**.
+  - **Boemia**: automatico: il tuo Elettore esprime **2 voti** invece di 1 nell'elezione imperiale.
 - **Passare**: esci dalla Fase IV per il resto del round.
 
 ### V. Nuovi Elettori
 In ogni elettorato aperto si sommano i **Punti Potere (PP)** di ciascun giocatore:
 - **Barone**: 1 PP · **Coppia**: 2 PP · **Cavaliere**: 1 PP · **Propria città**: 1 PP · **Città Imperiale**: 1 PP (per l'Imperatore) · **Eminenza Grigia**: 1 PP.
-- Il giocatore con il totale strettamente più alto di PP diventa **Elettore** (l'Imperatore risolve i pareggi), sposta uno dei propri nobili idonei in quell'elettorato sullo spazio Elettore e ottiene **+2 PV** (più **+1 PV** a Magonza). Ricorda: solo i **Baroni** possono ricoprire gli Elettorati ecclesiastici.
+- Il giocatore con il totale strettamente più alto di PP diventa **Elettore** (l'Imperatore risolve i pareggi), sposta uno dei propri nobili idonei in quell'elettorato sullo spazio Elettore e ottiene **+2 PV** (più **+1 PV** a Magonza). Ricorda: solo i **Baroni** possono ricoprire gli Elettorati ecclesiastici. Un Elettore che mantiene il seggio non assegna di nuovo i +2 PV. Se il giocatore con più PP non ha lì nobili idonei, il seggio resta vuoto.
 
 ### VI. Elezione Imperiale
 - Se **nessuno ha acquistato la carta Rivale**, l'Imperatore attuale mantiene il trono senza opposizione.
