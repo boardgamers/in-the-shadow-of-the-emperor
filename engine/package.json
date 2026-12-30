@@ -1,6 +1,6 @@
 {
   "name": "@boardgamers/in-the-shadow-of-the-emperor-engine",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Game engine for In the Shadow of the Emperor on Boardgamers.space",
   "type": "module",
   "main": "dist/index.js",

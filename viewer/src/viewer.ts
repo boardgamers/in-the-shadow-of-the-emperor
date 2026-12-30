@@ -11,12 +11,15 @@ export { TUTORIAL_CHAPTERS, TUTORIAL_SECTIONS } from './tutorials/metadata.js';
 
 export const viewer = registerViewer<GameData, Move>(
   'inTheShadowOfTheEmperor',
-  ({ target, move: sendMove, setReplayInfo, openChat, openPlayer, hoverPlayer, leavePlayer }) => {
+  ({ target, move: sendMove, setReplayInfo, openChat, openPlayer, hoverPlayer, leavePlayer, undo }) => {
     const ui = mountGameUI({
       target,
       onMove: sendMove,
       setReplayInfo,
       openChat,
+      onUndo: () => {
+        undo();
+      },
       openPlayer,
       hoverPlayer,
       leavePlayer,
@@ -34,6 +37,8 @@ export const viewer = registerViewer<GameData, Move>(
       onReplayTo: ui.onReplayTo,
       onReplayEnd: ui.onReplayEnd,
       onMoveResult: ui.onMoveResult,
+      onUndoAvailable: ui.onUndoAvailable,
+      onUndoState: ui.onUndoState,
       destroy: ui.destroy
     };
   },

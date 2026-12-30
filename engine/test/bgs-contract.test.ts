@@ -18,6 +18,9 @@ import {
   playerColors,
   replay,
   canUndoMove,
+  canUndoInTurn,
+  isLiveUpdate,
+  timeIncrements,
   canLaunchAnalysisMode,
   createAnalysis,
   createAnalysisScenario,
@@ -550,5 +553,88 @@ describe('canUndoMove (BGS timed multiplayer handoff undo)', () => {
     const lastEntry = full.history![full.history!.length - 1];
     expect(ended(full)).toBe(true);
     expect(canUndoMove(prev, full, lastEntry.player)).toBe(false);
+  });
+});
+
+describe('same-seat consecutive undo, isLiveUpdate, and timeIncrements', () => {
+  it('supports undoing consecutive same-seat moves with bounded history and monotonic timeIncrements', () => {
+    const game = init(3, [], {}, 'same-seat-undo-test');
+    const first = currentPlayer(game) as number;
+    const second = (first + 1) % 3;
+    const third = (first + 2) % 3;
+
+    // First two players pass -> third player keeps the turn for multiple consecutive Phase IV actions
+    move(game, { type: 'pass_action_phase' }, first);
+    move(game, { type: 'pass_action_phase' }, second);
+
+    expect(currentPlayer(game)).toBe(third);
+    expect(isLiveUpdate(game)).toBe(false);
+    expect(canUndoInTurn(game, third)).toBe(false);
+    const committedBefore = logLength(game);
+    const incrementsBefore = timeIncrements(game)[third];
+    const thalersBefore = game.players[third].thalers;
+    const vpBefore = game.players[third].victoryPoints;
+
+    // Action 1 by third player (keeps turn -> live update, undoable, earns 1 increment)
+    move(game, { type: 'buy_action_card', cardId: 'indulgence' }, third);
+    expect(currentPlayer(game)).toBe(third);
+    expect(isLiveUpdate(game)).toBe(true);
+    expect(canUndoInTurn(game, third)).toBe(true);
+    expect(logLength(game)).toBe(committedBefore);
+    expect(timeIncrements(game)[third]).toBe(incrementsBefore + 1);
+    expect(game.players[third].victoryPoints).toBe(vpBefore + 1);
+
+    // stripSecret exposes _canUndoPlayer only to the active seat and strips heavy _undo snapshots
+    const strippedSelf = stripSecret(game, third);
+    const strippedOther = stripSecret(game, first);
+    expect(strippedSelf._canUndoPlayer).toBe(third);
+    expect(strippedSelf._undo).toBeUndefined();
+    expect(strippedSelf._pendingMoves).toBeUndefined();
+    expect(strippedOther._canUndoPlayer).toBeUndefined();
+
+    // Repeated move -> undo cycles MUST NOT farm timeIncrements or grow history/snapshots
+    for (let i = 0; i < 15; i++) {
+      move(game, { type: 'undo' }, third);
+      expect(isLiveUpdate(game)).toBe(true);
+      expect(canUndoInTurn(game, third)).toBe(false);
+      expect(game.players[third].thalers).toBe(thalersBefore);
+      expect(game.players[third].victoryPoints).toBe(vpBefore);
+      expect(logLength(game)).toBe(committedBefore);
+      expect(timeIncrements(game)[third]).toBe(incrementsBefore + 1);
+
+      move(game, { type: 'buy_action_card', cardId: 'indulgence' }, third);
+      expect(canUndoInTurn(game, third)).toBe(true);
+      expect(timeIncrements(game)[third]).toBe(incrementsBefore + 1);
+      expect(game._undo?.length).toBe(1);
+      expect(game._pendingMoves?.length).toBe(1);
+    }
+
+    // Second consecutive action (depth 2 -> earns 1 new increment)
+    move(game, { type: 'buy_action_card', cardId: 'pope' }, third);
+    expect(timeIncrements(game)[third]).toBe(incrementsBefore + 2);
+    expect(game._undo?.length).toBe(2);
+
+    // Undo one step back (keeps first action, reverts Pope)
+    move(game, { type: 'undo' }, third);
+    expect(canUndoInTurn(game, third)).toBe(true);
+    expect(game.players[third].actionCardsUsedThisRound).toEqual(['indulgence']);
+    expect(timeIncrements(game)[third]).toBe(incrementsBefore + 2);
+
+    // Passing commits pending moves into history and clears liveUpdate / _undo
+    const beforePass = JSON.parse(JSON.stringify(game));
+    move(game, { type: 'pass_action_phase' }, third);
+    expect(isLiveUpdate(game)).toBe(false);
+    expect(canUndoInTurn(game, third)).toBe(false);
+    expect(game._undo).toBeUndefined();
+    expect(game._pendingMoves).toBeUndefined();
+    expect(logLength(game)).toBe(committedBefore + 2);
+    // Handoff undo is disallowed when committing a multi-move pending streak
+    expect(canUndoMove(beforePass, game, third)).toBe(false);
+
+    // Replay matches at every committed index 0..logLength(game)
+    for (let to = 0; to <= logLength(game); to++) {
+      const pos = replay(game, { to });
+      expect(logLength(pos)).toBe(to);
+    }
   });
 });

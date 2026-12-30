@@ -19,10 +19,11 @@ import { executeEmperorAction, handleEmperorActionMove } from './phases/emperor-
 import { executeEndOfRound } from './phases/end-of-round.js';
 import { gainThalers } from './thalers.js';
 import { chooseBotMove, moveAI } from './bot.js';
+import { applyInTurnUndo, canUndoInTurn, commitPending, isLiveUpdate, recordMoveForUndo, timeIncrements } from './undo.js';
 import type { Aristocrat, GameData, Move, GamePhase, ElectorateId, HistoryEntry, InitMeta } from './types.js';
 import { addLog, describeNoble, joinNames, logPhaseStart, noEligibleElectorReason, logTime, withClock, type ClockContext } from './log.js';
 
-export { chooseBotMove, moveAI };
+export { chooseBotMove, moveAI, isLiveUpdate, timeIncrements, canUndoInTurn, commitPending };
 
 // ==========================================
 // Required BGS Engine Exports
@@ -143,6 +144,11 @@ function applyMove(data: GameData, playerMove: Move, player: number): GameData {
     throw new Error(`It is not player ${player}'s turn. Active: [${activePlayers}]`);
   }
 
+  if (playerMove.type === 'undo') {
+    return applyInTurnUndo(data, player);
+  }
+
+  const before = JSON.parse(JSON.stringify(data)) as GameData;
   const roundBefore = data.round;
   const phaseBefore = data.phase;
   const logStart = data.log.length;
@@ -188,9 +194,6 @@ function applyMove(data: GameData, playerMove: Move, player: number): GameData {
   // After each move, try to advance automatic phases
   advanceAutomaticPhases(data);
 
-  if (!Array.isArray(data.history)) {
-    data.history = [];
-  }
   const now = logTime();
   const summary = buildHistorySummary(
     data,
@@ -199,7 +202,7 @@ function applyMove(data: GameData, playerMove: Move, player: number): GameData {
     `${data.players[player]?.name ?? `Player ${player}`}: ${playerMove.type}`,
     moveSnapshot
   );
-  data.history.push({
+  const entry: HistoryEntry = {
     kind: 'move',
     player,
     move: moveSnapshot,
@@ -207,9 +210,11 @@ function applyMove(data: GameData, playerMove: Move, player: number): GameData {
     phase: phaseBefore,
     summary,
     ...(now !== 0 ? { now } : {})
-  });
+  };
 
-  return data;
+  const nextActive = currentPlayer(data);
+  const samePlayer = nextActive === player;
+  return recordMoveForUndo(before, data, entry, player, samePlayer);
 }
 
 /**
@@ -372,6 +377,8 @@ function applyDropPlayer(data: GameData, player: number): GameData {
   if (ended(data) || pState.dropped) {
     return data;
   }
+
+  commitPending(data);
 
   const roundBefore = data.round;
   const phaseBefore = data.phase;
@@ -714,6 +721,28 @@ export function stripSecret(data: GameData, player?: number): GameData {
   // Deep clone to avoid mutating
   const clone = JSON.parse(JSON.stringify(data)) as GameData;
 
+  // Expose only whether this viewer seat can perform an in-turn same-seat undo,
+  // and strip heavy internal undo snapshots & clock bookkeeping before sending to viewers.
+  const undoPlayer = data._undo?.at(-1)?.player;
+  const canUndoSeat =
+    undoPlayer !== undefined &&
+    (player === undefined || player === undoPlayer) &&
+    canUndoInTurn(data, undoPlayer)
+      ? undoPlayer
+      : undefined;
+
+  delete clone._undo;
+  delete clone._pendingMoves;
+  delete clone._moveDepth;
+  delete clone._maxMoveDepth;
+  delete clone._timeIncrements;
+  delete clone._liveUpdate;
+  if (canUndoSeat !== undefined) {
+    clone._canUndoPlayer = canUndoSeat;
+  } else {
+    delete clone._canUndoPlayer;
+  }
+
   // Hide other players' secret votes during Phase VI
   if (clone.phase === 'phase_6_elect_emperor') {
     for (const p of clone.players) {
@@ -794,6 +823,7 @@ export function replay(data: GameData, options?: { to?: number }): GameData {
     }
   }
 
+  commitPending(state);
   return state;
 }
 
@@ -809,6 +839,9 @@ export function replay(data: GameData, options?: { to?: number }): GameData {
 export function canUndoMove(before: GameData, after: GameData, player: number): boolean {
   if (!before || !after) return false;
   if (cancelled(before) || cancelled(after) || ended(before) || ended(after)) return false;
+  if (before._pendingMoves?.length || after._pendingMoves?.length || isLiveUpdate(after)) {
+    return false;
+  }
 
   // Disallow undoing secret ballots in Phase VI (can reveal opponents' hidden votes)
   if (before.phase === 'phase_6_elect_emperor' && before.pendingDecision?.type === 'secret_vote') {
@@ -877,6 +910,13 @@ export function createAnalysisScenario(
 
   const scenario = JSON.parse(JSON.stringify(data)) as GameData;
   delete scenario.scenarioBase;
+  delete scenario._undo;
+  delete scenario._pendingMoves;
+  delete scenario._moveDepth;
+  delete scenario._maxMoveDepth;
+  delete scenario._timeIncrements;
+  delete scenario._liveUpdate;
+  delete scenario._canUndoPlayer;
 
   // Never preserve the live game's seed
   scenario.seed = options.seed;

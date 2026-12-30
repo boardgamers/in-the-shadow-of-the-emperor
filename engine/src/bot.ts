@@ -7,7 +7,7 @@ import { canEnterSpace } from './pushing.js';
 import { thalerCap } from './thalers.js';
 import type { ActionCardId, ElectorateId, ElectorateState, GameData, Move } from './types.js';
 import { getValidTargetsForMode, type SpaceSelectionTarget } from './targets.js';
-import { move } from './index.js';
+import { commitPending, move } from './index.js';
 
 function createBotRng(data: GameData, player: number): () => number {
   const key = `${data.seed}|${data.log.length}|${player}|${data.round}`;
@@ -1737,5 +1737,5 @@ export function chooseBotMove(data: GameData, player: number): Move {
 
 export function moveAI(data: GameData, player: number, context?: ClockContext): GameData {
   const botMove = chooseBotMove(data, player);
-  return move(data, botMove, player, context);
+  return commitPending(move(data, botMove, player, context));
 }

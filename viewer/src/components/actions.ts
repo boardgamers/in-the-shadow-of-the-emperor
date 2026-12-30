@@ -110,60 +110,29 @@ export class ActionsComponent {
 
     const isPhase4 = data.phase === 'phase_4_actions';
     const activePlayer = data.players[data.activePlayerIndex];
-    const isMyTurn = ctx.activeSeat === undefined || ctx.activeSeat === data.activePlayerIndex;
+    const viewingPlayer = ctx.activeSeat !== undefined ? data.players[ctx.activeSeat] : activePlayer;
+    const isMyTurn = ctx.activeSeat !== undefined && ctx.activeSeat === data.activePlayerIndex;
     const canAct = isPhase4 && isMyTurn && !activePlayer?.hasPassedActionPhase;
+    const refPlayer = canAct ? activePlayer : (viewingPlayer ?? activePlayer);
 
-    if (!isPhase4) {
-      const phaseTitle = getPhaseTitle(data.phase).title;
-      this.container.innerHTML = `
-        <div class="actions-panel disabled-panel">
-          <div class="panel-header">
-            <h3>${escapeHtml(t('actions.titleDisabled'))}</h3>
-            <span class="panel-subtitle">${escapeHtml(t('actions.availablePhase4'))}</span>
-          </div>
-          <div class="phase-not-active-msg">
-            ${t('actions.notPhase4Msg', { phase: escapeHtml(phaseTitle) })}
-          </div>
-        </div>
-      `;
-      return;
-    }
-
-    if (!canAct) {
-      this.container.innerHTML = `
-        <div class="actions-panel disabled-panel">
-          <div class="panel-header">
-            <h3>${escapeHtml(t('actions.titleDisabled'))}</h3>
-            <span class="panel-subtitle">${escapeHtml(t('actions.waitingActivePlayer'))}</span>
-          </div>
-          <div class="phase-not-active-msg">
-            ${
-              activePlayer?.hasPassedActionPhase
-                ? escapeHtml(t('actions.alreadyPassed'))
-                : escapeHtml(t('actions.waitingForPlayer', { name: this.playerLabel(data, data.activePlayerIndex) }))
-            }
-          </div>
-        </div>
-      `;
-      return;
-    }
-
-    // Check privileges available to active player
+    // Check privileges available to active player (only shown when player can act)
     const availablePrivileges: { eId: ElectorateId; name: string; description: string }[] = [];
-    const privCandidates: ElectorateId[] = ['trier', 'koln', 'rhein', 'brandenburg'];
-    for (const eId of privCandidates) {
-      const eState = data.electorates[eId];
-      const hasPrivilegeResource = eId !== 'rhein' || activePlayer.baronsInSupply > 0;
-      if (eState && !eState.isClosed && eState.elector?.player === activePlayer.id && !eState.privilegeUsed && hasPrivilegeResource) {
-        availablePrivileges.push({
-          eId,
-          name: getElectorateShortName(eId),
-          description: getPrivilegeDescription(eId) || t('privilege.none')
-        });
+    if (canAct && activePlayer) {
+      const privCandidates: ElectorateId[] = ['trier', 'koln', 'rhein', 'brandenburg'];
+      for (const eId of privCandidates) {
+        const eState = data.electorates[eId];
+        const hasPrivilegeResource = eId !== 'rhein' || activePlayer.baronsInSupply > 0;
+        if (eState && !eState.isClosed && eState.elector?.player === activePlayer.id && !eState.privilegeUsed && hasPrivilegeResource) {
+          availablePrivileges.push({
+            eId,
+            name: getElectorateShortName(eId),
+            description: getPrivilegeDescription(eId) || t('privilege.none')
+          });
+        }
       }
     }
 
-    // Render action cards catalog
+    // Render action cards catalog (always visible so waiting players & spectators can inspect supply & costs)
     const cardCatalog: ActionCardId[] = [
       'permit',
       'ordinance',
@@ -179,17 +148,39 @@ export class ActionsComponent {
       'rival'
     ];
 
+    const headerSubtitle = canAct && activePlayer
+      ? t('actions.playerThalers', { name: escapeHtml(activePlayer.name), thalers: activePlayer.thalers })
+      : !isPhase4
+        ? escapeHtml(t('actions.availablePhase4'))
+        : escapeHtml(t('actions.waitingActivePlayer'));
+
+    const statusNoticeHtml = !canAct
+      ? `<div class="phase-not-active-msg market-status-banner">${
+          !isPhase4
+            ? t('actions.notPhase4Msg', { phase: escapeHtml(getPhaseTitle(data.phase).title) })
+            : viewingPlayer?.hasPassedActionPhase && ctx.activeSeat !== undefined
+              ? escapeHtml(t('actions.alreadyPassed'))
+              : escapeHtml(t('actions.waitingForPlayer', { name: this.playerLabel(data, data.activePlayerIndex) }))
+        }</div>`
+      : '';
+
     this.container.innerHTML = `
-      <div class="actions-panel">
+      <div class="actions-panel ${canAct ? '' : 'is-browsing'}">
         <div class="panel-header">
           <div>
             <h3>${escapeHtml(t('actions.marketTitle'))}</h3>
-            <span class="panel-subtitle">${t('actions.playerThalers', { name: escapeHtml(activePlayer.name), thalers: activePlayer.thalers })}</span>
+            <span class="panel-subtitle">${headerSubtitle}</span>
           </div>
-          <button type="button" id="btn-pass-turn" class="btn btn-warning">
-            ${escapeHtml(t('actions.passButton'))}
-          </button>
+          ${
+            canAct
+              ? `<button type="button" id="btn-pass-turn" class="btn btn-warning">
+                  ${escapeHtml(t('actions.passButton'))}
+                </button>`
+              : ''
+          }
         </div>
+
+        ${statusNoticeHtml}
 
         <!-- Privilege Actions -->
         ${
@@ -220,25 +211,30 @@ export class ActionsComponent {
           ${cardCatalog
             .map((cardId) => {
               const card = getCardUIData(cardId);
-              const knightsOnBoard = cardId === 'knight' ? this.countKnightsOnBoard(data, activePlayer.id) : 0;
-              const promotableKnights = cardId === 'promotion' ? this.countKnightsOnAristocratSpaces(data, activePlayer.id) : 0;
+              const knightsOnBoard = cardId === 'knight' && refPlayer ? this.countKnightsOnBoard(data, refPlayer.id) : 0;
+              const promotableKnights = cardId === 'promotion' && refPlayer ? this.countKnightsOnAristocratSpaces(data, refPlayer.id) : 0;
               const remaining = data.cardSupply[cardId] ?? 0;
-              const stockDescription = cardId === 'knight'
-                ? t('actions.knightStock', { supply: activePlayer.knightsInSupply, board: knightsOnBoard })
+              const stockDescription = cardId === 'knight' && refPlayer
+                ? t('actions.knightStock', { supply: refPlayer.knightsInSupply, board: knightsOnBoard })
                 : t('actions.stockLabel', { remaining });
-              const isAvailable = cardId === 'knight'
-                ? activePlayer.knightsInSupply > 0 || knightsOnBoard > 0
+              const isAvailable = cardId === 'knight' && refPlayer
+                ? refPlayer.knightsInSupply > 0 || knightsOnBoard > 0
                 : (data.cardSupply[cardId] ?? 0) > 0;
-              const canAfford = activePlayer.thalers >= card.cost;
-              const isRivalDisabled = cardId === 'rival' && (data.emperorPlayer === activePlayer.id || data.rivalPlayer !== null);
-              const isResourceUnavailable = (cardId === 'ordinance' && activePlayer.citiesInSupply <= 0)
-                || (cardId === 'promotion' && (activePlayer.baronsInSupply <= 0 || promotableKnights === 0));
+              const canAfford = refPlayer ? refPlayer.thalers >= card.cost : false;
+              const isRivalDisabled = cardId === 'rival' && refPlayer ? (data.emperorPlayer === refPlayer.id || data.rivalPlayer !== null) : false;
+              const isResourceUnavailable = refPlayer
+                ? (cardId === 'ordinance' && refPlayer.citiesInSupply <= 0)
+                  || (cardId === 'promotion' && (refPlayer.baronsInSupply <= 0 || promotableKnights === 0))
+                : false;
 
               const isPermit = cardId === 'permit';
-              const canAffordCouplePermit = isPermit && activePlayer.thalers >= 5;
+              const canAffordCouplePermit = isPermit && refPlayer ? refPlayer.thalers >= 5 : false;
+              const cardDimmed = canAct
+                ? (!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable)
+                : (cardId !== 'knight' && remaining === 0);
 
               return `
-                <div class="action-card-item card-${card.color} ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'card-disabled' : ''}" title="${escapeHtml(card.tooltip)}" aria-description="${escapeHtml(stockDescription)}">
+                <div class="action-card-item card-${card.color} ${cardDimmed ? 'card-disabled' : ''}" title="${escapeHtml(card.tooltip)}" aria-description="${escapeHtml(stockDescription)}">
                   <div class="card-item-header">
                     <span class="card-color-tag tag-${card.color}">${escapeHtml(card.colorLabel)}</span>
                     ${cardId !== 'knight' ? `<span class="card-supply-count ${remaining === 0 ? 'is-empty' : ''}" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${remaining}</span>` : ''}
@@ -251,10 +247,10 @@ export class ActionsComponent {
                       isPermit
                         ? `
                       <div class="permit-btn-group">
-                        <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="permit" data-permit-side="baron" ${!isAvailable || !canAfford ? 'disabled' : ''}>
+                        <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="permit" data-permit-side="baron" ${!canAct || !isAvailable || !canAfford ? 'disabled' : ''}>
                           ${escapeHtml(t('common.baron'))} <span class="btn-card-price">($3)</span>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-primary btn-buy-card" data-card="permit" data-permit-side="couple" ${!isAvailable || !canAffordCouplePermit ? 'disabled' : ''}>
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-buy-card" data-card="permit" data-permit-side="couple" ${!canAct || !isAvailable || !canAffordCouplePermit ? 'disabled' : ''}>
                           ${escapeHtml(t('common.couple'))} <span class="btn-card-price">($5)</span>
                         </button>
                       </div>
@@ -262,18 +258,18 @@ export class ActionsComponent {
                         : cardId === 'knight'
                         ? `
                       <div class="knight-btn-group" role="group" aria-label="${escapeHtml(stockDescription)}" title="${escapeHtml(stockDescription)}">
-                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="add" aria-description="${escapeHtml(stockDescription)}" ${!canAfford || activePlayer.knightsInSupply <= 0 ? 'disabled' : ''}>
-                          ${escapeHtml(t('common.add'))} <span class="card-action-count" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${activePlayer.knightsInSupply}</span>
+                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="add" aria-description="${escapeHtml(stockDescription)}" ${!canAct || !canAfford || !refPlayer || refPlayer.knightsInSupply <= 0 ? 'disabled' : ''}>
+                          ${escapeHtml(t('common.add'))} <span class="card-action-count" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${refPlayer?.knightsInSupply ?? 0}</span>
                           <span class="btn-card-price">($1)</span>
                         </button>
-                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="move" aria-description="${escapeHtml(stockDescription)}" ${!canAfford || knightsOnBoard <= 0 ? 'disabled' : ''}>
+                        <button type="button" class="btn btn-sm btn-knight-action btn-buy-card" data-knight-action="move" aria-description="${escapeHtml(stockDescription)}" ${!canAct || !canAfford || knightsOnBoard <= 0 ? 'disabled' : ''}>
                           ${escapeHtml(t('common.move'))} <span class="card-action-count" role="img" title="${escapeHtml(stockDescription)}" aria-label="${escapeHtml(stockDescription)}">${knightsOnBoard}</span>
                           <span class="btn-card-price">($1)</span>
                         </button>
                       </div>
                     `
                         : `
-                      <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="${cardId}" ${!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'disabled' : ''}>
+                      <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="${cardId}" ${!canAct || !isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'disabled' : ''}>
                         ${escapeHtml(t('common.buy'))} <span class="btn-card-price">($${card.cost})</span>
                       </button>
                     `
@@ -306,7 +302,9 @@ export class ActionsComponent {
       // Collapsing a long market should not leave the keyboard focus off screen.
       if (!this.marketExpanded) grid.focus({ preventScroll: false });
     });
-    this.attachEventListeners(data, activePlayer);
+    if (canAct && activePlayer) {
+      this.attachEventListeners(data, activePlayer);
+    }
   }
 
   private attachEventListeners(data: GameData, activePlayer: GameData['players'][number]): void {

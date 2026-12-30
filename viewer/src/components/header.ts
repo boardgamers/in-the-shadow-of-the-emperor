@@ -16,10 +16,12 @@ function escapeHtml(value: string): string {
 export class HeaderComponent {
   private container: HTMLElement;
   private onOpenChat?: () => void;
+  private onUndo?: () => void;
 
-  constructor(container: HTMLElement, onOpenChat?: () => void) {
+  constructor(container: HTMLElement, onOpenChat?: () => void, onUndo?: () => void) {
     this.container = container;
     this.onOpenChat = onOpenChat;
+    this.onUndo = onUndo;
   }
 
   public render(data: GameData, ctx: ViewerRenderContext): void {
@@ -33,6 +35,11 @@ export class HeaderComponent {
     const turnHex = currentP ? getPlayerHex(data, currentP.id, ctx.bgs) : '#94a3b8';
     const isCurrentPlayer = !ctx.replayActive && ctx.activeSeat !== undefined && activePlayerIds.includes(ctx.activeSeat);
     const showChat = ctx.platformChat === true && ctx.analysis !== true;
+    const showUndo = ctx.undoAvailable === true && !ctx.replayActive && !ctx.analysis;
+    const undoText =
+      typeof ctx.undoSecondsLeft === 'number' && ctx.undoSecondsLeft > 0
+        ? t('header.undoTimed', { seconds: ctx.undoSecondsLeft })
+        : t('header.undo');
 
     this.container.innerHTML = `
       <div class="header-container">
@@ -72,6 +79,15 @@ export class HeaderComponent {
           ${
             ctx.replayActive
               ? `<span class="header-replay-pill" role="status">⏪ ${escapeHtml(t('header.replayBadge', { current: ctx.replayIndex, end: ctx.replayEnd }))}</span>`
+              : ''
+          }
+
+          ${
+            showUndo
+              ? `<button type="button" id="btn-undo" class="btn btn-undo" aria-label="${escapeHtml(t('header.undoLabel'))}" title="${escapeHtml(t('header.undoLabel'))}" ${ctx.undoPending ? 'disabled' : ''}>
+                  <span aria-hidden="true">↩</span>
+                  <span>${escapeHtml(undoText)}</span>
+                </button>`
               : ''
           }
 
@@ -118,6 +134,12 @@ export class HeaderComponent {
         </div>
       </div>
     `;
+
+    if (showUndo && this.onUndo) {
+      this.container.querySelector('#btn-undo')?.addEventListener('click', () => {
+        this.onUndo?.();
+      });
+    }
 
     if (showChat && this.onOpenChat) {
       this.container.querySelector('#btn-open-chat')?.addEventListener('click', () => {

@@ -1,6 +1,7 @@
 import type { TutorialOptions } from '@boardgamers/protocol/tutorial';
 import {
   chooseBotMove,
+  commitPending,
   currentPlayer,
   ended,
   init,
@@ -193,8 +194,8 @@ function runOpponents(state: GameData, script: OpponentScript): GameData {
 function makeMoveRunner(script: OpponentScript): (state: GameData, playerMove: Move) => GameData {
   return (state: GameData, playerMove: Move) => {
     const cloned = structuredClone(state);
-    const afterPlayer = applyEngineMove(cloned, playerMove, 0);
-    return runOpponents(afterPlayer, script);
+    const afterPlayer = commitPending(applyEngineMove(cloned, playerMove, 0));
+    return commitPending(runOpponents(afterPlayer, script));
   };
 }
 

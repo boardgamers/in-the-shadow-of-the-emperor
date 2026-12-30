@@ -246,6 +246,21 @@ export interface GameData {
   history?: HistoryEntry[];
   /** Standalone starting snapshot for analysis scenarios (used by replay inside analysis). */
   scenarioBase?: GameData;
+  /** Internal same-seat undo & live-update state (stripped before sending to viewers). */
+  _pendingMoves?: HistoryEntry[];
+  _undo?: UndoSnapshot[];
+  _moveDepth?: number;
+  _maxMoveDepth?: number;
+  _timeIncrements?: number[];
+  _liveUpdate?: boolean;
+  /** Stripped viewer flag indicating which seat (if any) can currently send `{ type: 'undo' }`. */
+  _canUndoPlayer?: number;
+}
+
+export interface UndoSnapshot {
+  player: number;
+  logLength: number;
+  state: Record<string, unknown>;
 }
 
 // ==========================================
@@ -285,4 +300,7 @@ export type Move =
 
   // Phase VII: Emperor Actions
   | { type: 'emperor_place_city'; electorate: ElectorateId; spaceIndex: number }
-  | { type: 'emperor_move_city'; from: { electorate: ElectorateId; spaceIndex: number }; to: { electorate: ElectorateId; spaceIndex: number } };
+  | { type: 'emperor_move_city'; from: { electorate: ElectorateId; spaceIndex: number }; to: { electorate: ElectorateId; spaceIndex: number } }
+
+  // Same-seat consecutive move undo (when keeping turn control)
+  | { type: 'undo' };

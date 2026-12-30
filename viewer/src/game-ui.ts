@@ -1,7 +1,7 @@
 import type { PlayerAppearance } from '@boardgamers/protocol';
 import { logLength, replay } from '../../engine/src/index.js';
 import { getValidTargetsForMode, type SpaceSelectionTarget } from '../../engine/src/targets.js';
-import type { ViewerRenderContext } from './appearance.js';
+import { resolveEffectiveBgsAppearance, type ViewerRenderContext } from './appearance.js';
 import { BoardRenderer, type BoardTargetCallback } from './board.js';
 import { getContextActionsForRegion } from './board-context-actions.js';
 import { ActionsComponent } from './components/actions.js';
@@ -34,6 +34,7 @@ export interface GameUICallbacks {
   onMove: (move: Move) => void;
   setReplayInfo?: (info: { start: number; current: number; end: number }) => void;
   openChat?: () => void;
+  onUndo?: () => void;
   openPlayer?: (seat: number) => void;
   hoverPlayer?: (seat: number, rect: { x: number; y: number; width: number; height: number }) => void;
   leavePlayer?: () => void;
@@ -53,6 +54,8 @@ export interface GameUIHandle {
   onReplayTo: (index: number) => void;
   onReplayEnd: () => void;
   onMoveResult: (result: { ok: boolean; error?: string }) => void;
+  onUndoAvailable: (available: boolean) => void;
+  onUndoState: (state: { available: boolean; expiresAt?: number | null }) => void;
   setTutorialReadOnly: (readOnly: boolean) => void;
   refreshLocale: () => void;
   render: () => void;
@@ -64,6 +67,7 @@ export function mountGameUI({
   onMove: sendMove,
   setReplayInfo = () => {},
   openChat = () => {},
+  onUndo = () => {},
   openPlayer = () => {},
   hoverPlayer = () => {},
   leavePlayer = () => {},
@@ -146,33 +150,90 @@ export function mountGameUI({
   let currentSeat: number | undefined;
   let pendingBoardTargetCallback: BoardTargetCallback | null = null;
 
-  // Protocol appearance & replay state
+  // Protocol appearance, undo & replay state
   let avatars: string[] = [];
   let colorBlind = false;
   let bgsAppearance: PlayerAppearance | undefined;
+  let preferredPlayerColors: (string | null)[] | undefined;
   let platformChat = false;
   let analysisMode = tutorialMode;
   let replayActive = false;
   let replayIndex = 0;
   let tutorialReadOnly = false;
   let toastTimer: number | undefined;
+  let platformUndoAvailable = false;
+  let platformUndoExpiresAt: number | null = null;
+  let undoPending = false;
+  let undoCountdownTimer: number | undefined;
 
   function isInteractionLocked(): boolean {
     return replayActive || tutorialReadOnly;
   }
 
+  function hasInTurnUndo(): boolean {
+    if (tutorialMode || replayActive || analysisMode || !currentState || currentSeat === undefined) {
+      return false;
+    }
+    return currentState._canUndoPlayer === currentSeat;
+  }
+
+  function computePlatformUndoSecondsLeft(): number | null {
+    if (!platformUndoAvailable || platformUndoExpiresAt === null) return null;
+    const ms = platformUndoExpiresAt - Date.now();
+    return ms > 0 ? Math.ceil(ms / 1000) : 0;
+  }
+
+  function stopUndoCountdown(): void {
+    if (undoCountdownTimer !== undefined) {
+      window.clearInterval(undoCountdownTimer);
+      undoCountdownTimer = undefined;
+    }
+  }
+
+  function syncUndoCountdown(): void {
+    stopUndoCountdown();
+    if (!platformUndoAvailable || platformUndoExpiresAt === null) return;
+    if (platformUndoExpiresAt <= Date.now()) {
+      platformUndoAvailable = false;
+      platformUndoExpiresAt = null;
+      return;
+    }
+    undoCountdownTimer = window.setInterval(() => {
+      if (!platformUndoAvailable || platformUndoExpiresAt === null || platformUndoExpiresAt <= Date.now()) {
+        platformUndoAvailable = false;
+        platformUndoExpiresAt = null;
+        stopUndoCountdown();
+      }
+      if (currentState) {
+        headerComp.render(currentState, buildRenderContext());
+      }
+    }, 500);
+  }
+
   function buildRenderContext(): ViewerRenderContext {
+    const inTurn = hasInTurnUndo();
+    const secs = computePlatformUndoSecondsLeft();
+    const platformActive =
+      !tutorialMode &&
+      !replayActive &&
+      !analysisMode &&
+      platformUndoAvailable &&
+      (platformUndoExpiresAt === null || (secs !== null && secs > 0));
+
     return {
       activeSeat: currentSeat,
       colorBlind,
       avatars,
-      bgs: bgsAppearance,
+      bgs: resolveEffectiveBgsAppearance(currentState, bgsAppearance, preferredPlayerColors, currentSeat),
       platformChat,
       analysis: analysisMode,
       replayActive,
       replayIndex,
       replayEnd: liveState ? logLength(liveState) : 0,
-      tutorialReadOnly
+      tutorialReadOnly,
+      undoAvailable: inTurn || platformActive,
+      undoSecondsLeft: inTurn ? null : secs,
+      undoPending
     };
   }
 
@@ -205,9 +266,26 @@ export function mountGameUI({
   }
 
   const boardRenderer = new BoardRenderer(boardContainer);
-  const headerComp = new HeaderComponent(headerEl, () => {
-    openChat();
-  });
+  const headerComp = new HeaderComponent(
+    headerEl,
+    () => {
+      openChat();
+    },
+    () => {
+      if (undoPending || isInteractionLocked()) return;
+      if (hasInTurnUndo()) {
+        undoPending = true;
+        if (currentState) headerComp.render(currentState, buildRenderContext());
+        dispatchMove({ type: 'undo' });
+        return;
+      }
+      if (platformUndoAvailable) {
+        undoPending = true;
+        if (currentState) headerComp.render(currentState, buildRenderContext());
+        onUndo();
+      }
+    }
+  );
   const playersComp = new PlayersComponent(playersEl, {
     onOpenPlayer: (seat) => {
       openPlayer(seat);
@@ -266,7 +344,8 @@ export function mountGameUI({
       const activePlayer = currentState.players[currentState.activePlayerIndex];
       const canSelectAction =
         currentState.phase === 'phase_4_actions' &&
-        (currentSeat === undefined || currentSeat === currentState.activePlayerIndex) &&
+        currentSeat !== undefined &&
+        currentSeat === currentState.activePlayerIndex &&
         !activePlayer?.hasPassedActionPhase &&
         !currentState.pendingDecision;
       if (canSelectAction) {
@@ -541,7 +620,8 @@ export function mountGameUI({
     const canSelectAction =
       !isInteractionLocked() &&
       currentState.phase === 'phase_4_actions' &&
-      (currentSeat === undefined || currentSeat === currentState.activePlayerIndex) &&
+      currentSeat !== undefined &&
+      currentSeat === currentState.activePlayerIndex &&
       !activePlayer?.hasPassedActionPhase &&
       !currentState.pendingDecision;
 
@@ -621,6 +701,7 @@ export function mountGameUI({
     tutorialSlot,
 
     onState(state: GameData) {
+      undoPending = false;
       const previousState = liveState;
       liveState = structuredClone(state);
 
@@ -733,6 +814,12 @@ export function mountGameUI({
         bgsAppearance = preferences.bgs;
       }
 
+      if ('preferredPlayerColors' in prefs) {
+        preferredPlayerColors = Array.isArray(prefs.preferredPlayerColors)
+          ? (prefs.preferredPlayerColors as (string | null)[])
+          : undefined;
+      }
+
       if ('platformChat' in prefs) {
         platformChat = prefs.platformChat === true;
       }
@@ -784,14 +871,37 @@ export function mountGameUI({
     },
 
     onMoveResult({ ok, error }) {
+      undoPending = false;
       if (ok) {
         hideErrorToast();
       } else {
+        if (currentState) headerComp.render(currentState, buildRenderContext());
         const msg = error?.trim()
           ? t('toast.moveFailed', { error: error.trim() })
           : t('toast.moveFailed', { error: 'Invalid move' });
         showErrorToast(msg);
       }
+    },
+
+    onUndoAvailable(available: boolean) {
+      platformUndoAvailable = available === true;
+      if (!platformUndoAvailable) {
+        platformUndoExpiresAt = null;
+      }
+      undoPending = false;
+      syncUndoCountdown();
+      if (currentState) headerComp.render(currentState, buildRenderContext());
+    },
+
+    onUndoState(state: { available: boolean; expiresAt?: number | null }) {
+      platformUndoAvailable = state.available === true;
+      platformUndoExpiresAt =
+        platformUndoAvailable && typeof state.expiresAt === 'number' && Number.isFinite(state.expiresAt)
+          ? state.expiresAt
+          : null;
+      undoPending = false;
+      syncUndoCountdown();
+      if (currentState) headerComp.render(currentState, buildRenderContext());
     },
 
     setTutorialReadOnly(readOnly: boolean) {
@@ -814,6 +924,7 @@ export function mountGameUI({
 
     destroy() {
       ++agingAnimationId;
+      stopUndoCountdown();
       hideErrorToast();
       dialogsComp.closeConfirmation();
       boardRenderer.destroy();
