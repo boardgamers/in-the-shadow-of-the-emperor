@@ -248,8 +248,8 @@ export function mountGameUI({
     if (!recapActive || !recapPlaying) return;
     const frame = recapFrames[recapIndex];
     const delay = frame?.isPhaseEvent
-      ? Math.max(4200, Math.min(6500, frame.lines.length * 1300 + 1800))
-      : 3600;
+      ? Math.max(3000, Math.min(5000, frame.lines.length * 1100 + 1200))
+      : 2400;
     recapPlayTimer = window.setTimeout(() => {
       recapPlayTimer = undefined;
       if (!recapActive || !recapPlaying) return;
@@ -359,7 +359,7 @@ export function mountGameUI({
     recapFrames = frames;
     recapActive = true;
     recapIndex = 0;
-    recapPlaying = true;
+    recapPlaying = false;
     cancelBoardTargeting();
     dialogsComp.closeConfirmation();
     goToRecapStep(0, true);
