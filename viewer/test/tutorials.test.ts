@@ -7,6 +7,8 @@ import { EN_MESSAGES } from '../src/locales/en.js';
 import { SUPPORTED_LOCALES } from '../src/i18n.js';
 import { createChapterOptions } from '../src/tutorials/chapters.js';
 import { TUTORIAL_CHAPTERS, TUTORIAL_SECTIONS, type TutorialChapterId } from '../src/tutorials/metadata.js';
+import { buildRecapFrames, describeLiveTransition, diffBoardStates, findSinceLastTurnRange } from '../src/recap.js';
+import { currentPlayer, init, move as applyEngineMove, moveAI } from '../../engine/src/index.js';
 import type { Move } from '../../engine/src/types.js';
 
 function createMemoryStorage(): Storage {
@@ -225,6 +227,49 @@ describe('Interactive tutorial chapters', () => {
     await controller.restart();
     assert.equal(controller.snapshot.step, 0);
     controller.destroy();
+  });
+});
+
+describe('Play-by-play recap and board diffing', () => {
+  it('splits automated multi-phase transitions (Electors, Income, Aging) into dedicated recap frames', () => {
+    let game = init(3, [], {}, 'recap-multi-phase-seed');
+    // Play through Round 1 into Round 2 using deterministic bots
+    let steps = 0;
+    while (game.round < 2 && steps++ < 40) {
+      const cur = currentPlayer(game);
+      const seat = Array.isArray(cur) ? cur[0] : (cur as number);
+      game = moveAI(game, seat);
+    }
+    assert.equal(game.round, 2);
+
+    const range = findSinceLastTurnRange(game, undefined);
+    assert.ok(range && range.endIndex > range.startIndex);
+
+    const frames = buildRecapFrames(game, 0, game.history!.length);
+    assert.ok(frames.length > 0);
+    // Should contain dedicated automated phase frames for Income and Aging!
+    assert.ok(frames.some((f) => f.phase === 'phase_2_aging' && f.isPhaseEvent));
+    assert.ok(frames.some((f) => f.phase === 'phase_1_income' && f.isPhaseEvent));
+    const agingFrame = frames.find((f) => f.phase === 'phase_2_aging')!;
+    assert.equal(agingFrame.sound, 'aging');
+  });
+
+  it('diffs board pieces and produces floating badges & live callouts', () => {
+    const before = init(3, [], {}, 'diff-live-seed');
+    const actor = currentPlayer(before) as number;
+    const after = applyEngineMove(structuredClone(before), {
+      type: 'place_or_move_knight',
+      to: { electorate: 'trier', spaceType: 'aristocrat', spaceIndex: 2 }
+    }, actor);
+
+    const diff = diffBoardStates(before, after);
+    assert.ok(diff.addedRegions.includes('trier-aristocrat-3'));
+    assert.ok(diff.changedRegions.includes('trier-aristocrat-3'));
+
+    const summary = describeLiveTransition(before, after);
+    assert.ok(summary !== null);
+    assert.equal(summary.sound, 'knight');
+    assert.ok(summary.lines.length > 0);
   });
 });
 

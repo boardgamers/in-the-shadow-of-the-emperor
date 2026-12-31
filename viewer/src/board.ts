@@ -24,7 +24,8 @@ import {
 import electorateOutlinesJson from './electorate-outlines.json';
 import { t } from './i18n.js';
 import type { MessageKey } from './locales/en.js';
-import { BOARD_HEIGHT, BOARD_WIDTH, getSpaceRegion, getThroneRegion, REGIONS } from './regions.js';
+import type { BoardStateDiff } from './recap.js';
+import { BOARD_HEIGHT, BOARD_WIDTH, getRegionById, getSpaceRegion, getThroneRegion, REGIONS } from './regions.js';
 import type { Aristocrat, City, ElectorateId, GameData, Knight, RegionData } from './types.js';
 
 export type { SpaceSelectionTarget };
@@ -99,6 +100,9 @@ export class BoardRenderer {
   private svgEl!: SVGSVGElement;
   private tooltipEl!: HTMLElement;
   private actionMenuEl!: HTMLElement;
+  private calloutEl!: HTMLElement;
+  private calloutTimer?: number;
+  private fxClearTimer?: number;
   private zoomControls!: BoardZoomControls;
   private selectableSpaces: Map<string, SpaceSelectionTarget> = new Map();
   private onSpaceClick?: SpaceClickHandler;
@@ -142,6 +146,11 @@ export class BoardRenderer {
   public destroy(): void {
     this.cancelPhaseTooltip();
     this.closeContextMenu();
+    this.clearActionCallout();
+    if (this.fxClearTimer !== undefined) {
+      window.clearTimeout(this.fxClearTimer);
+      this.fxClearTimer = undefined;
+    }
     document.removeEventListener('click', this.docClickHandler);
     document.removeEventListener('keydown', this.docKeyHandler);
   }
@@ -181,12 +190,19 @@ export class BoardRenderer {
     this.actionMenuEl.setAttribute('role', 'menu');
     this.actionMenuEl.style.display = 'none';
 
-    // Only the canvas is zoomed; tooltip & action menu stay outside it to keep normal size.
+    // Temporary floating action callout banner (non-blocking)
+    this.calloutEl = document.createElement('div');
+    this.calloutEl.className = 'board-action-callout';
+    this.calloutEl.setAttribute('role', 'status');
+    this.calloutEl.setAttribute('aria-live', 'polite');
+    this.calloutEl.style.display = 'none';
+
+    // Only the canvas is zoomed; tooltip, action menu & callout stay outside it to keep normal size.
     const canvas = document.createElement('div');
     canvas.className = 'board-canvas';
     canvas.append(img, svg);
 
-    boardWrapper.append(canvas, this.tooltipEl, this.actionMenuEl);
+    boardWrapper.append(canvas, this.tooltipEl, this.actionMenuEl, this.calloutEl);
     this.zoomControls = attachBoardZoom(boardWrapper, canvas);
     this.container.append(boardWrapper, this.zoomControls.toolbar);
   }
@@ -644,6 +660,183 @@ export class BoardRenderer {
     this.onContextActionExecute = onExecute;
     if (!provider) {
       this.closeContextMenu();
+    }
+  }
+
+  public showActionCallout(summary: {
+    icon: string;
+    playerColor?: string;
+    title: string;
+    lines: string[];
+  }): void {
+    if (this.calloutTimer !== undefined) {
+      window.clearTimeout(this.calloutTimer);
+      this.calloutTimer = undefined;
+    }
+    const accent = summary.playerColor ? ` style="border-inline-start-color: ${summary.playerColor};"` : '';
+    const dot = summary.playerColor
+      ? `<span class="callout-dot" style="background: ${summary.playerColor};"></span>`
+      : '';
+    const linesHtml = summary.lines
+      .slice(0, 2)
+      .map((line) => `<div class="callout-line">${escapeHtml(line)}</div>`)
+      .join('');
+    this.calloutEl.innerHTML = `
+      <div class="callout-card"${accent}>
+        <div class="callout-header">
+          <span class="callout-icon" aria-hidden="true">${summary.icon}</span>
+          ${dot}
+          <strong class="callout-title">${escapeHtml(summary.title)}</strong>
+        </div>
+        ${linesHtml}
+      </div>
+    `;
+    this.calloutEl.style.display = 'block';
+    this.calloutTimer = window.setTimeout(() => {
+      this.clearActionCallout();
+    }, 4400);
+  }
+
+  public clearActionCallout(): void {
+    if (this.calloutTimer !== undefined) {
+      window.clearTimeout(this.calloutTimer);
+      this.calloutTimer = undefined;
+    }
+    if (this.calloutEl) {
+      this.calloutEl.style.display = 'none';
+      this.calloutEl.innerHTML = '';
+    }
+  }
+
+  /**
+   * Plays SVG transition highlights, piece glide/pop animations, ripple rings,
+   * and floating badges (`+10`, `-10`, `☠`, `💍`, `👑 +2`) for a board diff.
+   */
+  public playTransitionEffects(
+    diff: BoardStateDiff,
+    options: { persistentHighlights?: boolean } = {}
+  ): void {
+    if (this.fxClearTimer !== undefined) {
+      window.clearTimeout(this.fxClearTimer);
+      this.fxClearTimer = undefined;
+    }
+    this.svgEl.querySelector('.transition-fx-layer')?.remove();
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const fxGroup = document.createElementNS(ns, 'g');
+    fxGroup.setAttribute('class', 'transition-fx-layer');
+    fxGroup.setAttribute('pointer-events', 'none');
+
+    // 1. Highlight changed spaces
+    for (const regionId of diff.changedRegions) {
+      const reg = getRegionById(regionId);
+      if (!reg) continue;
+      const poly = document.createElementNS(ns, 'polygon');
+      poly.setAttribute('points', reg.points.map(([x, y]) => `${x},${y}`).join(' '));
+      poly.setAttribute(
+        'class',
+        options.persistentHighlights ? 'fx-changed-ring is-persistent' : 'fx-changed-ring'
+      );
+      fxGroup.appendChild(poly);
+    }
+
+    if (!reducedMotion) {
+      // 2. Glide moved pieces smoothly from their prior space centroid to their new space
+      for (const moved of diff.movedPieces) {
+        const fromReg = getRegionById(moved.fromRegionId);
+        const toReg = getRegionById(moved.toRegionId);
+        const pieceEl = this.svgEl.querySelector<SVGGElement>(`[data-piece-id="${CSS.escape(moved.pieceId)}"]`);
+        if (fromReg && toReg && pieceEl && typeof pieceEl.animate === 'function') {
+          const dx = fromReg.centroid.x - toReg.centroid.x;
+          const dy = fromReg.centroid.y - toReg.centroid.y;
+          pieceEl.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px)` },
+              { transform: 'translate(0px, 0px)' }
+            ],
+            { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+        }
+        if (toReg) {
+          const ring = document.createElementNS(ns, 'circle');
+          ring.setAttribute('cx', String(toReg.centroid.x));
+          ring.setAttribute('cy', String(toReg.centroid.y));
+          ring.setAttribute('r', '26');
+          ring.setAttribute('class', 'fx-ripple-ring');
+          fxGroup.appendChild(ring);
+        }
+      }
+
+      // 3. Drop-in pop + gold ripple for newly placed pieces
+      for (const regionId of diff.addedRegions) {
+        const reg = getRegionById(regionId);
+        const pieceEl = this.svgEl.querySelector<SVGGElement>(`[data-piece-region="${CSS.escape(regionId)}"]`);
+        if (pieceEl && typeof pieceEl.animate === 'function') {
+          pieceEl.style.transformBox = 'fill-box';
+          pieceEl.style.transformOrigin = 'center';
+          pieceEl.animate(
+            [
+              { transform: 'scale(0.58)', opacity: 0.2 },
+              { transform: 'scale(1.09)', opacity: 1, offset: 0.65 },
+              { transform: 'scale(1)', opacity: 1 }
+            ],
+            { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+        }
+        if (reg) {
+          const ring = document.createElementNS(ns, 'circle');
+          ring.setAttribute('cx', String(reg.centroid.x));
+          ring.setAttribute('cy', String(reg.centroid.y));
+          ring.setAttribute('r', '26');
+          ring.setAttribute('class', 'fx-ripple-ring');
+          fxGroup.appendChild(ring);
+        }
+      }
+    }
+
+    // 4. Floating badges (+10, -10, ☠, 💍, 👑 +2, 🏰, ↩)
+    for (const badge of diff.floatingBadges) {
+      const reg = getRegionById(badge.regionId);
+      if (!reg) continue;
+      const g = document.createElementNS(ns, 'g');
+      g.setAttribute('class', `fx-float-badge tone-${badge.tone}${reducedMotion ? ' is-static' : ''}`);
+      const cx = reg.centroid.x;
+      const cy = Math.max(24, reg.centroid.y - 26);
+      const pillW = Math.max(30, badge.text.length * 8 + 14);
+      const pillH = 20;
+
+      const bg = document.createElementNS(ns, 'rect');
+      bg.setAttribute('x', String(cx - pillW / 2));
+      bg.setAttribute('y', String(cy - pillH / 2));
+      bg.setAttribute('width', String(pillW));
+      bg.setAttribute('height', String(pillH));
+      bg.setAttribute('rx', '10');
+      bg.setAttribute('class', 'fx-float-badge-bg');
+
+      const txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('x', String(cx));
+      txt.setAttribute('y', String(cy + 1));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('dominant-baseline', 'middle');
+      txt.setAttribute('class', 'fx-float-badge-text');
+      txt.textContent = badge.text;
+
+      g.append(bg, txt);
+      fxGroup.appendChild(g);
+    }
+
+    this.svgEl.appendChild(fxGroup);
+
+    if (!options.persistentHighlights) {
+      this.fxClearTimer = window.setTimeout(() => {
+        fxGroup.remove();
+        this.fxClearTimer = undefined;
+      }, 1900);
     }
   }
 
@@ -1211,6 +1404,8 @@ export class BoardRenderer {
   private createAristocratPiece(noble: Aristocrat, x: number, y: number, isElector: boolean, regionId: string): SVGElement {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', `piece aristocrat player-${noble.player} ${noble.side} ${isElector ? 'elector' : ''}`);
+    g.setAttribute('data-piece-id', noble.id);
+    if (regionId) g.setAttribute('data-piece-region', regionId);
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 
@@ -1254,6 +1449,8 @@ export class BoardRenderer {
   private createEmperorPiece(noble: Aristocrat, x: number, y: number, regionId: string): SVGElement {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', 'piece emperor-throne');
+    g.setAttribute('data-piece-id', noble.id);
+    if (regionId) g.setAttribute('data-piece-region', regionId);
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 
@@ -1327,6 +1524,8 @@ export class BoardRenderer {
   private createKnightPiece(knight: Knight, x: number, y: number, inCastle = false, regionId = ''): SVGElement {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', `piece knight player-${knight.player} ${inCastle ? 'in-castle' : ''}`);
+    g.setAttribute('data-piece-id', knight.id);
+    if (regionId) g.setAttribute('data-piece-region', regionId);
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 
@@ -1361,6 +1560,8 @@ export class BoardRenderer {
   private createCityPiece(city: City, x: number, y: number, regionId = ''): SVGElement {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute('class', `piece city ${city.player === 'empire' ? 'empire-city' : `player-${city.player}`}`);
+    g.setAttribute('data-piece-id', city.id);
+    if (regionId) g.setAttribute('data-piece-region', regionId);
     g.setAttribute('filter', 'url(#piece-shadow)');
     g.style.pointerEvents = 'none';
 

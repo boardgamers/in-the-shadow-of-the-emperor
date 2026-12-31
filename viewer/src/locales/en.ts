@@ -14,6 +14,19 @@ export const EN_MESSAGES = {
   'header.undoLabel': 'Undo your last move',
   'header.replayBadge': 'Replay {current}/{end}',
 
+  // Play-by-Play Recap ("Since last turn")
+  'recap.button': 'Since last turn',
+  'recap.buttonTitle': 'Play-by-play recap of recent moves, elections, and aging',
+  'recap.close': 'Close recap',
+  'recap.stepCounter': '{current}/{total}',
+  'recap.roundShort': 'Round {round}',
+  'recap.back': 'Back',
+  'recap.play': 'Play',
+  'recap.pause': 'Pause',
+  'recap.replay': 'Replay',
+  'recap.next': 'Next',
+  'recap.done': 'Back to game',
+
   // Replay & Toast
   'replay.bannerTitle': 'Replay Mode (Read-Only)',
   'replay.bannerDesc': 'Viewing move {current} of {end}. Live actions are paused until you exit replay.',

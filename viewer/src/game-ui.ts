@@ -1,7 +1,8 @@
 import type { PlayerAppearance } from '@boardgamers/protocol';
 import { logLength, replay } from '../../engine/src/index.js';
 import { getValidTargetsForMode, type SpaceSelectionTarget } from '../../engine/src/targets.js';
-import { resolveEffectiveBgsAppearance, type ViewerRenderContext } from './appearance.js';
+import { getPlayerHex, resolveEffectiveBgsAppearance, type ViewerRenderContext } from './appearance.js';
+import { GameAudio } from './audio.js';
 import { BoardRenderer, type BoardTargetCallback } from './board.js';
 import { getContextActionsForRegion } from './board-context-actions.js';
 import { ActionsComponent } from './components/actions.js';
@@ -12,11 +13,15 @@ import { PlayersComponent } from './components/players.js';
 import { getElectorateShortName } from './constants.js';
 import { applyLocaleAttributes, setLocale, t } from './i18n.js';
 import type { MessageKey } from './locales/en.js';
+import {
+  buildRecapFrames,
+  describeLiveTransition,
+  findSinceLastTurnRange,
+  type RecapFrame
+} from './recap.js';
 import { getElectorateRegions } from './regions.js';
 import type { Aristocrat, ElectorateId, GameData, Move } from './types.js';
 
-// Delay between visible token updates during Phase II aging.
-const AGING_TOKEN_REFRESH_DELAY_MS = 500;
 const TOAST_AUTO_DISMISS_MS = 6000;
 
 function escapeHtml(value: string): string {
@@ -110,6 +115,11 @@ export function mountGameUI({
   const boardCol = document.createElement('div');
   boardCol.className = 'board-column';
 
+  const recapBarEl = document.createElement('section');
+  recapBarEl.className = 'recap-bar';
+  recapBarEl.setAttribute('aria-label', t('recap.button'));
+  recapBarEl.hidden = true;
+
   const boardContainer = document.createElement('div');
   boardContainer.className = 'board-mount';
   boardContainer.dataset.tutorial = 'board';
@@ -118,7 +128,7 @@ export function mountGameUI({
   playersEl.className = 'section-players';
   playersEl.dataset.tutorial = 'players';
 
-  boardCol.append(boardContainer, playersEl);
+  boardCol.append(recapBarEl, boardContainer, playersEl);
 
   // Right Column: Tutorial Guide, Action Guidance, Actions & Chronicle
   const controlCol = document.createElement('div');
@@ -158,6 +168,7 @@ export function mountGameUI({
   let preferredPlayerColors: (string | null)[] | undefined;
   let platformChat = false;
   let analysisMode = tutorialMode;
+  let soundEnabled = true;
   let replayActive = false;
   let replayIndex = 0;
   let tutorialReadOnly = false;
@@ -167,8 +178,216 @@ export function mountGameUI({
   let undoPending = false;
   let undoCountdownTimer: number | undefined;
 
+  // Audio & Play-by-Play Recap state
+  const audio = new GameAudio();
+  audio.setEnabled(!analysisMode && soundEnabled);
+  let recapActive = false;
+  let recapFrames: RecapFrame[] = [];
+  let recapIndex = 0;
+  let recapPlaying = false;
+  let recapPlayTimer: number | undefined;
+
+  function seenStorageKey(data: GameData): string | null {
+    if (tutorialMode || analysisMode || !data.seed) return null;
+    const seatKey = currentSeat !== undefined ? String(currentSeat) : 'spec';
+    return `itsote:seen:${data.seed}:${seatKey}`;
+  }
+
+  function readSeenCursor(data: GameData): number | null {
+    const key = seenStorageKey(data);
+    if (!key) return null;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw === null) return null;
+      const n = Number(raw);
+      return Number.isInteger(n) && n >= 0 ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeSeenCursor(data: GameData, cursor: number): void {
+    const key = seenStorageKey(data);
+    if (!key) return;
+    try {
+      window.localStorage.setItem(key, String(Math.max(0, Math.floor(cursor))));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function getRecapAvailability(): { available: boolean; unreadCount: number } {
+    if (tutorialMode || replayActive || analysisMode || !liveState) {
+      return { available: false, unreadCount: 0 };
+    }
+    const range = findSinceLastTurnRange(liveState, currentSeat);
+    if (!range) return { available: false, unreadCount: 0 };
+    const seen = readSeenCursor(liveState);
+    const totalLen = logLength(liveState);
+    const unreadCount =
+      seen !== null && seen < totalLen
+        ? Math.max(0, totalLen - Math.max(seen, range.startIndex))
+        : 0;
+    return { available: true, unreadCount };
+  }
+
+  function stopRecapAutoplay(): void {
+    recapPlaying = false;
+    if (recapPlayTimer !== undefined) {
+      window.clearTimeout(recapPlayTimer);
+      recapPlayTimer = undefined;
+    }
+  }
+
+  function scheduleRecapNext(): void {
+    if (recapPlayTimer !== undefined) {
+      window.clearTimeout(recapPlayTimer);
+      recapPlayTimer = undefined;
+    }
+    if (!recapActive || !recapPlaying) return;
+    const frame = recapFrames[recapIndex];
+    const delay = frame?.isPhaseEvent
+      ? Math.max(3000, Math.min(5000, frame.lines.length * 1100 + 1200))
+      : 2400;
+    recapPlayTimer = window.setTimeout(() => {
+      recapPlayTimer = undefined;
+      if (!recapActive || !recapPlaying) return;
+      if (recapIndex < recapFrames.length - 1) {
+        goToRecapStep(recapIndex + 1, true);
+      } else {
+        stopRecapAutoplay();
+        renderRecapBar();
+      }
+    }, delay);
+  }
+
+  function renderRecapBar(): void {
+    if (!recapActive || recapFrames.length === 0) {
+      recapBarEl.hidden = true;
+      recapBarEl.innerHTML = '';
+      return;
+    }
+    const frame = recapFrames[recapIndex];
+    const atStart = recapIndex === 0;
+    const atEnd = recapIndex >= recapFrames.length - 1;
+    const effectiveBgs = resolveEffectiveBgsAppearance(frame.state, bgsAppearance, preferredPlayerColors, currentSeat);
+    const playerHex =
+      frame.player !== undefined ? getPlayerHex(frame.state, frame.player, effectiveBgs) : undefined;
+    const accent = playerHex ? ` style="border-inline-start-color: ${playerHex};"` : '';
+    const dot = playerHex
+      ? `<span class="recap-dot" style="background: ${playerHex};"></span>`
+      : '';
+    const linesHtml = frame.lines
+      .slice(0, 5)
+      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .join('');
+
+    recapBarEl.hidden = false;
+    recapBarEl.innerHTML = `
+      <div class="recap-card"${accent}>
+        <div class="recap-top">
+          <div class="recap-heading">
+            <span class="recap-icon" aria-hidden="true">${frame.icon}</span>
+            ${dot}
+            <strong class="recap-title">${escapeHtml(frame.title)}</strong>
+            <span class="recap-counter">${escapeHtml(t('recap.stepCounter', { current: recapIndex + 1, total: recapFrames.length }))}</span>
+          </div>
+          <div class="recap-controls">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-recap-prev ${atStart ? 'disabled' : ''}>◀ ${escapeHtml(t('recap.back'))}</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-recap-play>${recapPlaying ? `⏸ ${escapeHtml(t('recap.pause'))}` : atEnd ? `↻ ${escapeHtml(t('recap.replay'))}` : `▶ ${escapeHtml(t('recap.play'))}`}</button>
+            <button type="button" class="btn btn-sm btn-primary" data-recap-next ${atEnd ? 'disabled' : ''}>${escapeHtml(t('recap.next'))} ▶</button>
+            <button type="button" class="btn btn-sm btn-warning" data-recap-exit>${escapeHtml(t('recap.done'))}</button>
+          </div>
+        </div>
+        <ul class="recap-lines">${linesHtml}</ul>
+      </div>
+    `;
+
+    recapBarEl.querySelector('[data-recap-prev]')?.addEventListener('click', () => {
+      stopRecapAutoplay();
+      if (recapIndex > 0) goToRecapStep(recapIndex - 1, false);
+    });
+    recapBarEl.querySelector('[data-recap-next]')?.addEventListener('click', () => {
+      stopRecapAutoplay();
+      if (recapIndex < recapFrames.length - 1) goToRecapStep(recapIndex + 1, true);
+    });
+    recapBarEl.querySelector('[data-recap-play]')?.addEventListener('click', () => {
+      if (recapPlaying) {
+        stopRecapAutoplay();
+        renderRecapBar();
+      } else {
+        recapPlaying = true;
+        if (recapIndex >= recapFrames.length - 1) {
+          goToRecapStep(0, true);
+        } else {
+          renderRecapBar();
+          scheduleRecapNext();
+        }
+      }
+    });
+    recapBarEl.querySelector('[data-recap-exit]')?.addEventListener('click', () => {
+      exitRecap();
+    });
+  }
+
+  function goToRecapStep(index: number, forward: boolean): void {
+    if (!recapActive || recapFrames.length === 0) return;
+    recapIndex = Math.max(0, Math.min(recapFrames.length - 1, index));
+    const frame = recapFrames[recapIndex];
+    currentState = frame.state;
+    boardRenderer.clearActionCallout();
+    renderAll();
+    renderRecapBar();
+    boardRenderer.playTransitionEffects(frame.diff, { persistentHighlights: true });
+    if (forward) {
+      audio.play(frame.sound);
+    }
+    if (recapPlaying) {
+      scheduleRecapNext();
+    }
+  }
+
+  function startRecap(): void {
+    if (!liveState || tutorialMode || replayActive || analysisMode) return;
+    const range = findSinceLastTurnRange(liveState, currentSeat);
+    if (!range) return;
+    const frames = buildRecapFrames(liveState, range.startIndex, range.endIndex);
+    if (frames.length === 0) return;
+
+    writeSeenCursor(liveState, logLength(liveState));
+    recapFrames = frames;
+    recapActive = true;
+    recapIndex = 0;
+    recapPlaying = true;
+    cancelBoardTargeting();
+    dialogsComp.closeConfirmation();
+    goToRecapStep(0, true);
+  }
+
+  function exitRecap(): void {
+    if (!recapActive) return;
+    stopRecapAutoplay();
+    recapActive = false;
+    recapFrames = [];
+    recapIndex = 0;
+    recapBarEl.hidden = true;
+    recapBarEl.innerHTML = '';
+    if (liveState) {
+      writeSeenCursor(liveState, logLength(liveState));
+      currentState = liveState;
+    }
+    renderAll();
+  }
+
+  const onRecapKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && recapActive) {
+      exitRecap();
+    }
+  };
+  document.addEventListener('keydown', onRecapKeyDown);
+
   function isInteractionLocked(): boolean {
-    return replayActive || tutorialReadOnly;
+    return replayActive || recapActive || tutorialReadOnly;
   }
 
   function hasInTurnUndo(): boolean {
@@ -221,6 +440,8 @@ export function mountGameUI({
       platformUndoAvailable &&
       (platformUndoExpiresAt === null || (secs !== null && secs > 0));
 
+    const recapInfo = getRecapAvailability();
+
     return {
       activeSeat: currentSeat,
       colorBlind,
@@ -234,7 +455,10 @@ export function mountGameUI({
       tutorialReadOnly,
       undoAvailable: inTurn || platformActive,
       undoSecondsLeft: inTurn ? null : secs,
-      undoPending
+      undoPending,
+      recapAvailable: recapInfo.available,
+      recapActive,
+      recapUnreadCount: recapInfo.unreadCount
     };
   }
 
@@ -283,8 +507,13 @@ export function mountGameUI({
       if (platformUndoAvailable) {
         undoPending = true;
         if (currentState) headerComp.render(currentState, buildRenderContext());
+        audio.play('undo');
         onUndo();
       }
+    },
+    () => {
+      if (recapActive) exitRecap();
+      else startRecap();
     }
   );
   const playersComp = new PlayersComponent(playersEl, {
@@ -716,6 +945,10 @@ export function mountGameUI({
       liveState = structuredClone(state);
       liveStateJson = nextJson;
 
+      if (recapActive) {
+        exitRecap();
+      }
+
       if (replayActive) {
         const end = logLength(liveState);
         replayIndex = Math.max(0, Math.min(end, replayIndex));
@@ -724,71 +957,47 @@ export function mountGameUI({
         return;
       }
 
-      const agingLocations: ((display: GameData, source: GameData) => void)[] = [];
-      const agingRan =
-        animateAging &&
-        previousState &&
-        state.round === previousState.round + 1 &&
-        state.log.length > previousState.log.length &&
-        state.log.length - previousState.log.length <= 25 &&
-        state.log.slice(previousState.log.length).some((item) => item.phase === 'phase_2_aging');
-
-      if (previousState && agingRan) {
-        const changed = (before: unknown, after: unknown) =>
-          JSON.stringify(before) !== JSON.stringify(after);
-        if (changed(previousState.emperorNoble, state.emperorNoble)) {
-          agingLocations.push((display, source) => {
-            display.emperorNoble = structuredClone(source.emperorNoble);
-          });
-        }
-        for (const id of Object.keys(state.electorates) as ElectorateId[]) {
-          const before = previousState.electorates[id];
-          const after = state.electorates[id];
-          if (!before || !after) continue;
-          if (changed(before.elector, after.elector)) {
-            agingLocations.push((display, source) => {
-              display.electorates[id].elector = structuredClone(source.electorates[id].elector);
-            });
-          }
-          if (changed(before.grayEminence, after.grayEminence)) {
-            agingLocations.push((display, source) => {
-              display.electorates[id].grayEminence = structuredClone(
-                source.electorates[id].grayEminence
-              );
-            });
-          }
-          for (let index = 0; index < after.aristocratSpaces.length; index++) {
-            if (changed(before.aristocratSpaces[index], after.aristocratSpaces[index])) {
-              agingLocations.push((display, source) => {
-                display.electorates[id].aristocratSpaces[index] = structuredClone(
-                  source.electorates[id].aristocratSpaces[index]
-                );
-              });
-            }
-          }
-        }
-      }
-
-      const animationId = ++agingAnimationId;
-      const displayState = agingLocations.length ? structuredClone(previousState!) : liveState;
-      currentState = displayState;
+      ++agingAnimationId;
+      currentState = liveState;
       cancelBoardTargeting();
       renderAll();
 
-      if (agingLocations.length) {
-        void (async () => {
-          for (const refreshLocation of agingLocations) {
-            await new Promise((resolve) => setTimeout(resolve, AGING_TOKEN_REFRESH_DELAY_MS));
-            if (animationId !== agingAnimationId || replayActive) return;
-            refreshLocation(displayState, liveState!);
-            currentState = displayState;
-            renderAll();
-          }
-          if (animationId === agingAnimationId && !replayActive && liveState) {
-            currentState = liveState;
-            renderAll();
-          }
-        })();
+      const liveLen = logLength(liveState);
+      if (!previousState) {
+        // Initial load: initialize seen cursor if never saved; otherwise preserve earlier cursor
+        // so the "Since last turn" button displays an unread badge for moves that arrived while away.
+        const prevSeen = readSeenCursor(liveState);
+        if (prevSeen === null || prevSeen > liveLen) {
+          writeSeenCursor(liveState, liveLen);
+          headerComp.render(liveState, buildRenderContext());
+        }
+        return;
+      }
+
+      // Live state transition while viewing: update seen cursor, play animation + sound + callout!
+      writeSeenCursor(liveState, liveLen);
+      if (animateAging && !tutorialMode) {
+        const summary = describeLiveTransition(previousState, liveState);
+        if (summary) {
+          boardRenderer.playTransitionEffects(summary.diff);
+          audio.play(summary.sound);
+          const effectiveBgs = resolveEffectiveBgsAppearance(
+            liveState,
+            bgsAppearance,
+            preferredPlayerColors,
+            currentSeat
+          );
+          const playerColor =
+            summary.player !== undefined
+              ? getPlayerHex(liveState, summary.player, effectiveBgs)
+              : undefined;
+          boardRenderer.showActionCallout({
+            icon: summary.icon,
+            playerColor,
+            title: summary.title,
+            lines: summary.lines
+          });
+        }
       }
     },
 
@@ -863,8 +1072,14 @@ export function mountGameUI({
         const nextAnalysis = prefs.analysis === true;
         if (nextAnalysis !== analysisMode) {
           analysisMode = nextAnalysis;
+          audio.setEnabled(!analysisMode && soundEnabled);
           changed = true;
         }
+      }
+
+      if ('sound' in prefs) {
+        soundEnabled = prefs.sound !== false;
+        audio.setEnabled(!analysisMode && soundEnabled);
       }
 
       if (changed) {
@@ -874,6 +1089,8 @@ export function mountGameUI({
 
     onReplayStart() {
       ++agingAnimationId;
+      if (recapActive) exitRecap();
+      boardRenderer.clearActionCallout();
       replayActive = true;
       cancelBoardTargeting();
       dialogsComp.closeConfirmation();
@@ -916,6 +1133,7 @@ export function mountGameUI({
       if (ok) {
         hideErrorToast();
       } else {
+        audio.play('error');
         if (currentState) headerComp.render(currentState, buildRenderContext());
         const msg = error?.trim()
           ? t('toast.moveFailed', { error: error.trim() })
@@ -966,6 +1184,9 @@ export function mountGameUI({
     destroy() {
       ++agingAnimationId;
       stopUndoCountdown();
+      stopRecapAutoplay();
+      document.removeEventListener('keydown', onRecapKeyDown);
+      audio.destroy();
       hideErrorToast();
       dialogsComp.closeConfirmation();
       boardRenderer.destroy();

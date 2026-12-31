@@ -25,6 +25,9 @@ export interface ViewerRenderContext {
   undoAvailable?: boolean;
   undoSecondsLeft?: number | null;
   undoPending?: boolean;
+  recapAvailable?: boolean;
+  recapActive?: boolean;
+  recapUnreadCount?: number;
 }
 
 const HEX_COLOR_RE = /^#[a-fA-F0-9]{6}$/;

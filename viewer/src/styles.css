@@ -718,6 +718,7 @@
   }
 
   .itsote-app .app-main-layout .tutorial-slot { order: -1; }
+  .itsote-app .app-main-layout .recap-bar { order: 0; }
   .itsote-app .app-main-layout .board-mount { order: 1; }
   .itsote-app .app-main-layout .target-banner { order: 2; }
   .itsote-app .app-main-layout .section-actions { order: 3; }
@@ -2816,4 +2817,298 @@
 
 .itsote-app .section-actions.tutorial-readonly {
   opacity: 0.72;
+}
+
+/* ==========================================
+ * Play-by-Play Recap ("Since last turn"),
+ * Live Action Callout & Board Animations
+ * ========================================== */
+.itsote-app .btn-recap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  min-height: 36px;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-strong);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.itsote-app .btn-recap:hover {
+  border-color: var(--border-gold);
+  background-color: var(--bg-input);
+}
+
+.itsote-app .btn-recap.is-active,
+.itsote-app .btn-recap.has-unread {
+  border-color: var(--border-gold);
+  background-color: rgba(234, 179, 8, 0.16);
+  color: var(--gold-heading);
+}
+
+.itsote-app[data-theme="light"] .btn-recap.is-active,
+.itsote-app[data-theme="light"] .btn-recap.has-unread {
+  background-color: #fef3c7;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.itsote-app .recap-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--gold-primary);
+  color: #111827;
+  font-size: 0.73rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.itsote-app .recap-bar {
+  width: 100%;
+}
+
+.itsote-app .recap-card {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-gold);
+  border-inline-start-width: 5px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 0 14px rgba(234, 179, 8, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itsote-app .recap-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.itsote-app .recap-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.itsote-app .recap-icon {
+  font-size: 1.05rem;
+}
+
+.itsote-app .recap-dot,
+.itsote-app .callout-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.itsote-app .recap-title {
+  color: var(--gold-heading);
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+}
+
+.itsote-app .recap-counter {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg-inset);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.itsote-app .recap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.itsote-app .recap-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  line-height: 1.42;
+}
+
+/* Temporary floating action callout over the bottom of the board */
+.itsote-app .board-action-callout {
+  position: absolute;
+  inset-inline: 16px;
+  bottom: 14px;
+  z-index: 480;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+
+.itsote-app .callout-card {
+  margin: 0 auto;
+  max-width: min(520px, 100%);
+  background: var(--tooltip-bg);
+  border: 1px solid var(--border-gold);
+  border-inline-start-width: 4px;
+  border-radius: 10px;
+  padding: 9px 13px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(6px);
+  animation: itsoteCalloutIn 0.2s ease-out;
+}
+
+@keyframes itsoteCalloutIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.itsote-app .callout-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.itsote-app .callout-title {
+  color: var(--tooltip-title);
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+}
+
+.itsote-app .callout-line {
+  color: var(--text-main);
+  font-size: 0.82rem;
+  line-height: 1.38;
+}
+
+/* SVG Board Transition Highlights, Ripples & Floating Badges */
+.itsote-app .fx-changed-ring {
+  fill: rgba(250, 204, 21, 0.14);
+  stroke: #fde047;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgba(234, 179, 8, 0.8));
+  animation: itsoteChangedFade 1.8s ease-out forwards;
+}
+
+.itsote-app .fx-changed-ring.is-persistent {
+  animation: itsoteChangedPulse 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes itsoteChangedFade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  75% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes itsoteChangedPulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+.itsote-app .fx-ripple-ring {
+  fill: none;
+  stroke: #fde047;
+  stroke-width: 3.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: itsoteRipple 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes itsoteRipple {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.itsote-app .fx-float-badge {
+  animation: itsoteFloatBadge 1.75s ease-out forwards;
+}
+
+.itsote-app .fx-float-badge.is-static {
+  animation: none;
+}
+
+@keyframes itsoteFloatBadge {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-14px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+.itsote-app .fx-float-badge-bg {
+  fill: rgba(15, 23, 42, 0.92);
+  stroke: #fde047;
+  stroke-width: 1.4;
+}
+
+.itsote-app .fx-float-badge.tone-green .fx-float-badge-bg {
+  stroke: #4ade80;
+}
+
+.itsote-app .fx-float-badge.tone-red .fx-float-badge-bg {
+  stroke: #f87171;
+}
+
+.itsote-app .fx-float-badge.tone-pink .fx-float-badge-bg {
+  stroke: #f472b6;
+}
+
+.itsote-app .fx-float-badge-text {
+  fill: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .itsote-app .callout-card,
+  .itsote-app .fx-changed-ring,
+  .itsote-app .fx-changed-ring.is-persistent,
+  .itsote-app .fx-ripple-ring,
+  .itsote-app .fx-float-badge {
+    animation: none;
+  }
 }

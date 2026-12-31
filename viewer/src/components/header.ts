@@ -17,11 +17,18 @@ export class HeaderComponent {
   private container: HTMLElement;
   private onOpenChat?: () => void;
   private onUndo?: () => void;
+  private onToggleRecap?: () => void;
 
-  constructor(container: HTMLElement, onOpenChat?: () => void, onUndo?: () => void) {
+  constructor(
+    container: HTMLElement,
+    onOpenChat?: () => void,
+    onUndo?: () => void,
+    onToggleRecap?: () => void
+  ) {
     this.container = container;
     this.onOpenChat = onOpenChat;
     this.onUndo = onUndo;
+    this.onToggleRecap = onToggleRecap;
   }
 
   public render(data: GameData, ctx: ViewerRenderContext): void {
@@ -35,7 +42,9 @@ export class HeaderComponent {
     const turnHex = currentP ? getPlayerHex(data, currentP.id, ctx.bgs) : '#94a3b8';
     const isCurrentPlayer = !ctx.replayActive && ctx.activeSeat !== undefined && activePlayerIds.includes(ctx.activeSeat);
     const showChat = ctx.platformChat === true && ctx.analysis !== true;
-    const showUndo = ctx.undoAvailable === true && !ctx.replayActive && !ctx.analysis;
+    const showUndo = ctx.undoAvailable === true && !ctx.replayActive && !ctx.analysis && !ctx.recapActive;
+    const showRecap = ctx.recapAvailable === true && !ctx.replayActive && !ctx.analysis;
+    const recapUnread = ctx.recapUnreadCount ?? 0;
     const undoText =
       typeof ctx.undoSecondsLeft === 'number' && ctx.undoSecondsLeft > 0
         ? t('header.undoTimed', { seconds: ctx.undoSecondsLeft })
@@ -79,6 +88,16 @@ export class HeaderComponent {
           ${
             ctx.replayActive
               ? `<span class="header-replay-pill" role="status">⏪ ${escapeHtml(t('header.replayBadge', { current: ctx.replayIndex, end: ctx.replayEnd }))}</span>`
+              : ''
+          }
+
+          ${
+            showRecap
+              ? `<button type="button" id="btn-recap" class="btn btn-recap${ctx.recapActive ? ' is-active' : ''}${!ctx.recapActive && recapUnread > 0 ? ' has-unread' : ''}" aria-pressed="${ctx.recapActive ? 'true' : 'false'}" title="${escapeHtml(t('recap.buttonTitle'))}">
+                  <span aria-hidden="true">${ctx.recapActive ? '✕' : '▶'}</span>
+                  <span>${escapeHtml(ctx.recapActive ? t('recap.close') : t('recap.button'))}</span>
+                  ${!ctx.recapActive && recapUnread > 0 ? `<span class="recap-unread-badge">${recapUnread}</span>` : ''}
+                </button>`
               : ''
           }
 
@@ -134,6 +153,12 @@ export class HeaderComponent {
         </div>
       </div>
     `;
+
+    if (showRecap && this.onToggleRecap) {
+      this.container.querySelector('#btn-recap')?.addEventListener('click', () => {
+        this.onToggleRecap?.();
+      });
+    }
 
     if (showUndo && this.onUndo) {
       this.container.querySelector('#btn-undo')?.addEventListener('click', () => {
