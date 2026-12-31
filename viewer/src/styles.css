@@ -1,6 +1,13 @@
 /* In the Shadow of the Emperor - Boardgamers.space Viewer Styling
- * All viewer rules are scoped under .itsote-app so nothing leaks into the host page.
+ * All viewer rules are scoped under .itsote-app, except the iframe document reset
+ * removing default browser body margins/padding/borders around the viewer.
  */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 
 /* ==========================================
  * Standalone Local App Launch Screen
@@ -176,7 +183,7 @@
 
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  min-height: 100dvh;
   width: 100%;
   background-color: var(--bg-primary);
   color: var(--text-main);
