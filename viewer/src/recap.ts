@@ -21,10 +21,17 @@ export interface MovedPieceDiff {
   toRegionId: string;
 }
 
+export interface AgedPieceDiff {
+  regionId: string;
+  delta: number; // +10 (aged) or -10 (rejuvenated)
+}
+
 export interface BoardStateDiff {
   changedRegions: string[];
   addedRegions: string[];
   movedPieces: MovedPieceDiff[];
+  agedPieces: AgedPieceDiff[];
+  marriedRegions: string[];
   floatingBadges: FloatingBadge[];
 }
 
@@ -170,6 +177,8 @@ export function diffBoardStates(before: GameData, after: GameData): BoardStateDi
   const changedSet = new Set<string>();
   const addedRegions: string[] = [];
   const movedPieces: MovedPieceDiff[] = [];
+  const agedPieces: AgedPieceDiff[] = [];
+  const marriedRegions: string[] = [];
   const floatingBadges: FloatingBadge[] = [];
 
   for (const [regionId, afterLoc] of afterByRegion.entries()) {
@@ -207,6 +216,7 @@ export function diffBoardStates(before: GameData, after: GameData): BoardStateDi
       if (afterLoc.age !== undefined && prevAtRegion.age !== undefined && afterLoc.age !== prevAtRegion.age) {
         changedSet.add(regionId);
         const delta = afterLoc.age - prevAtRegion.age;
+        agedPieces.push({ regionId, delta });
         floatingBadges.push({
           regionId,
           text: delta > 0 ? `+${delta}` : `${delta}`,
@@ -215,6 +225,7 @@ export function diffBoardStates(before: GameData, after: GameData): BoardStateDi
       }
       if (afterLoc.side === 'couple' && prevAtRegion.side === 'baron') {
         changedSet.add(regionId);
+        marriedRegions.push(regionId);
         floatingBadges.push({ regionId, text: '💍', tone: 'pink' });
       }
     }
@@ -236,12 +247,21 @@ export function diffBoardStates(before: GameData, after: GameData): BoardStateDi
     changedRegions: Array.from(changedSet),
     addedRegions,
     movedPieces,
+    agedPieces,
+    marriedRegions,
     floatingBadges
   };
 }
 
 export function emptyDiff(): BoardStateDiff {
-  return { changedRegions: [], addedRegions: [], movedPieces: [], floatingBadges: [] };
+  return {
+    changedRegions: [],
+    addedRegions: [],
+    movedPieces: [],
+    agedPieces: [],
+    marriedRegions: [],
+    floatingBadges: []
+  };
 }
 
 export function inferSoundCue(logs: GameLogItem[], diff: BoardStateDiff, phase: GamePhase): SoundCue {
@@ -502,6 +522,8 @@ export function buildRecapFrames(
               changedRegions: mentioned.length > 0 ? mentioned : fullDiff.changedRegions,
               addedRegions: [],
               movedPieces: [],
+              agedPieces: block.phase === 'phase_2_aging' ? fullDiff.agedPieces : [],
+              marriedRegions: [],
               floatingBadges:
                 block.phase === 'phase_2_aging'
                   ? fullDiff.floatingBadges.filter((b) => b.text === '☠' || b.text.startsWith('+'))

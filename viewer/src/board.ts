@@ -797,6 +797,66 @@ export class BoardRenderer {
           fxGroup.appendChild(ring);
         }
       }
+
+      // 4. Token-level pulse + colored halo for aging (+10) / de-aging (-10)
+      for (const aged of diff.agedPieces) {
+        const reg = getRegionById(aged.regionId);
+        const pieceEl = this.svgEl.querySelector<SVGGElement>(`[data-piece-region="${CSS.escape(aged.regionId)}"]`);
+        const isHeal = aged.delta < 0;
+        if (pieceEl && typeof pieceEl.animate === 'function') {
+          pieceEl.style.transformBox = 'fill-box';
+          pieceEl.style.transformOrigin = 'center';
+          pieceEl.animate(
+            isHeal
+              ? [
+                  { transform: 'scale(1)', filter: 'url(#piece-shadow) brightness(1)' },
+                  { transform: 'scale(1.16)', filter: 'url(#piece-shadow) brightness(1.35)', offset: 0.45 },
+                  { transform: 'scale(1)', filter: 'url(#piece-shadow) brightness(1)' }
+                ]
+              : [
+                  { transform: 'scale(1)', filter: 'url(#piece-shadow) saturate(1)' },
+                  { transform: 'scale(0.9)', filter: 'url(#piece-shadow) sepia(0.75) brightness(0.82)', offset: 0.45 },
+                  { transform: 'scale(1)', filter: 'url(#piece-shadow) saturate(1)' }
+                ],
+            { duration: 640, easing: 'ease-in-out' }
+          );
+        }
+        if (reg) {
+          const ring = document.createElementNS(ns, 'circle');
+          ring.setAttribute('cx', String(reg.centroid.x));
+          ring.setAttribute('cy', String(reg.centroid.y));
+          ring.setAttribute('r', '26');
+          ring.setAttribute('class', `fx-ripple-ring ${isHeal ? 'tone-green' : 'tone-red'}`);
+          fxGroup.appendChild(ring);
+        }
+      }
+
+      // 5. Marriage / Foreign Princess Baron -> Couple flip pop + pink ring
+      for (const regionId of diff.marriedRegions) {
+        const reg = getRegionById(regionId);
+        const pieceEl = this.svgEl.querySelector<SVGGElement>(`[data-piece-region="${CSS.escape(regionId)}"]`);
+        if (pieceEl && typeof pieceEl.animate === 'function') {
+          pieceEl.style.transformBox = 'fill-box';
+          pieceEl.style.transformOrigin = 'center';
+          pieceEl.animate(
+            [
+              { transform: 'scaleX(1)' },
+              { transform: 'scaleX(0.15) scaleY(1.08)', offset: 0.4 },
+              { transform: 'scaleX(1.08) scaleY(1.04)', offset: 0.75 },
+              { transform: 'scale(1)' }
+            ],
+            { duration: 540, easing: 'ease-in-out' }
+          );
+        }
+        if (reg) {
+          const ring = document.createElementNS(ns, 'circle');
+          ring.setAttribute('cx', String(reg.centroid.x));
+          ring.setAttribute('cy', String(reg.centroid.y));
+          ring.setAttribute('r', '26');
+          ring.setAttribute('class', 'fx-ripple-ring tone-pink');
+          fxGroup.appendChild(ring);
+        }
+      }
     }
 
     // 4. Floating badges (+10, -10, ☠, 💍, 👑 +2, 🏰, ↩)

@@ -3040,6 +3040,18 @@
   animation: itsoteRipple 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.itsote-app .fx-ripple-ring.tone-green {
+  stroke: #4ade80;
+}
+
+.itsote-app .fx-ripple-ring.tone-red {
+  stroke: #f87171;
+}
+
+.itsote-app .fx-ripple-ring.tone-pink {
+  stroke: #f472b6;
+}
+
 @keyframes itsoteRipple {
   0% {
     transform: scale(0.55);

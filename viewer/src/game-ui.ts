@@ -1105,6 +1105,8 @@ export function mountGameUI({
     onReplayTo(index) {
       if (!liveState) return;
       ++agingAnimationId;
+      const prevReplayIndex = replayIndex;
+      const prevReplayState = replayActive ? currentState : undefined;
       replayActive = true;
       cancelBoardTargeting();
       dialogsComp.closeConfirmation();
@@ -1117,6 +1119,52 @@ export function mountGameUI({
       }
       setReplayInfo({ start: 0, current: replayIndex, end });
       renderAll();
+
+      // Play animations, callout, and sound when stepping forward 1 move in BGS replay;
+      // show silent callout + highlights when jumping/stepping to any move > 0.
+      if (replayIndex === 0) {
+        boardRenderer.clearActionCallout();
+        return;
+      }
+      const isForwardSingleStep = replayIndex === prevReplayIndex + 1 && Boolean(prevReplayState);
+      let beforeStep: GameData | undefined = isForwardSingleStep ? prevReplayState : undefined;
+      if (!beforeStep) {
+        try {
+          beforeStep = replay(liveState, { to: replayIndex - 1 });
+        } catch {
+          beforeStep = undefined;
+        }
+      }
+      if (beforeStep && currentState) {
+        const summary = describeLiveTransition(beforeStep, currentState);
+        if (summary) {
+          if (isForwardSingleStep) {
+            boardRenderer.playTransitionEffects(summary.diff);
+            audio.play(summary.sound);
+          } else {
+            boardRenderer.playTransitionEffects(
+              { ...summary.diff, addedRegions: [], movedPieces: [], agedPieces: [], marriedRegions: [] },
+              { persistentHighlights: true }
+            );
+          }
+          const effectiveBgs = resolveEffectiveBgsAppearance(
+            currentState,
+            bgsAppearance,
+            preferredPlayerColors,
+            currentSeat
+          );
+          const playerColor =
+            summary.player !== undefined
+              ? getPlayerHex(currentState, summary.player, effectiveBgs)
+              : undefined;
+          boardRenderer.showActionCallout({
+            icon: summary.icon,
+            playerColor,
+            title: summary.title,
+            lines: summary.lines
+          });
+        }
+      }
     },
 
     onReplayEnd() {
