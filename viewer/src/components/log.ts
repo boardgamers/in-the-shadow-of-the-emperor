@@ -1,5 +1,4 @@
 import { getPlayerHex, renderPlayerSymbolHtml, type ViewerRenderContext } from '../appearance.js';
-import { getColorName } from '../constants.js';
 import { getLocale, localizeChronicleMessage, t } from '../i18n.js';
 import type { GameData } from '../types.js';
 
@@ -116,7 +115,7 @@ export class LogComponent {
                     const message = item.message;
                     const pHex = p ? getPlayerHex(data, p.id, ctx.bgs) : '';
                     const colorDot = p
-                      ? `<span class="log-player-dot" style="background: ${pHex};" title="${escapeHtml(`${p.name} (${getColorName(p.color)})`)}"></span>${renderPlayerSymbolHtml(p.id, pHex, ctx.colorBlind, ctx.bgs)}`
+                      ? `<span class="log-player-dot" style="background: ${pHex};" title="${escapeHtml(p.name)}"></span>${renderPlayerSymbolHtml(p.id, pHex, ctx.colorBlind, ctx.bgs)}`
                       : '';
                     // Entries logged without a BGS clock (timestamp 0) show no time.
                     const time = item.timestamp

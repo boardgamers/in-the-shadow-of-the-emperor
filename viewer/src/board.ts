@@ -15,7 +15,6 @@ import type { BoardContextAction } from './board-context-actions.js';
 import { attachBoardZoom, type BoardZoomControls } from './board-zoom.js';
 import {
   getCardUIData,
-  getColorName,
   getElectorateShortName,
   getPhaseSummary,
   getPhaseTitle,
@@ -1751,7 +1750,7 @@ export class BoardRenderer {
   private formatPlayerRef(seat: number): string {
     const p = this.currentState?.players[seat];
     if (!p) return t('common.playerFallback', { num: seat + 1 });
-    return `${p.name} (${getColorName(p.color)})`;
+    return p.name;
   }
 
   private getLocalizedRegionName(region: RegionData): string {

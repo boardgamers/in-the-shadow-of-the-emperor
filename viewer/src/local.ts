@@ -195,7 +195,7 @@ function refreshSeatOptions(): void {
   seatSelect.replaceChildren(
     new Option('🔄 Hotseat (Follow Current Turn)', 'hotseat'),
     ...state.players.map(player => new Option(
-      `${player.name} · ${botSeats.has(player.id) ? 'Bot' : `Seat ${player.id + 1}`} (${player.color[0].toUpperCase()}${player.color.slice(1)})`,
+      `${player.name} · ${botSeats.has(player.id) ? 'Bot' : `Seat ${player.id + 1}`}`,
       String(player.id)
     )),
     new Option('👁️ Spectator', 'spectator')
