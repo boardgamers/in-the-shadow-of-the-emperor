@@ -151,10 +151,10 @@ export class PlayersComponent {
                       </button>
                       ${badgesHtml}
                       ${isMe ? `<span class="you-tag">${escapeHtml(t('players.you'))}</span>` : ''}
-                      ${data.emperorPlayer === player.id ? `<span class="emperor-tag">${escapeHtml(t('players.emperor'))}</span>` : ''}
-                      ${data.rivalPlayer === player.id ? `<span class="rival-tag">${escapeHtml(t('players.rival'))}</span>` : ''}
                     </div>
                     <div class="player-status-tags">
+                      ${data.emperorPlayer === player.id ? `<span class="emperor-tag">${escapeHtml(t('players.emperor'))}</span>` : ''}
+                      ${data.rivalPlayer === player.id ? `<span class="rival-tag">${escapeHtml(t('players.rival'))}</span>` : ''}
                       ${player.dropped ? `<span class="dropped-tag">${escapeHtml(t('players.dropped'))}</span>` : ''}
                       ${!player.dropped && player.hasPassedActionPhase ? `<span class="passed-tag">${escapeHtml(t('players.passed'))}</span>` : ''}
                     </div>

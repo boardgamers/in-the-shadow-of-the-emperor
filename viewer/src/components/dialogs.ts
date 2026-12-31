@@ -73,7 +73,15 @@ export class DialogsComponent {
         </div>
         <div class="modal-body confirmation-body">
           <p id="confirmation-message">${escapeHtml(message)}</p>
-          ${warning ? `<p class="confirmation-warning"><strong>${escapeHtml(warning)}</strong></p>` : ''}
+          ${
+            warning
+              ? warning
+                  .split('\n')
+                  .filter(Boolean)
+                  .map((line) => `<p class="confirmation-warning"><strong>${escapeHtml(line)}</strong></p>`)
+                  .join('')
+              : ''
+          }
           <div class="confirmation-actions">
             <button type="button" class="btn btn-outline-primary" data-confirmation-cancel>${escapeHtml(t('common.cancel'))}</button>
             <button type="button" class="btn btn-warning" data-confirmation-accept>${escapeHtml(confirmLabel)}</button>

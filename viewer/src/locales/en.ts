@@ -340,6 +340,7 @@ export const EN_MESSAGES = {
   'actions.passConfirmMsg': 'You will take no more actions this round.',
   'actions.passUnspentSingle': 'You still have {count} unspent Thaler.',
   'actions.passUnspentPlural': 'You still have {count} unspent Thalers.',
+  'actions.passElectionCardsNoRival': 'You bought {cards}, but nobody has taken Rival ($0) yet — without a Rival, no Imperial Election will happen in Phase VI!',
 
   // Action Prompts & Errors (actions.ts)
   'actions.err.noBaronsSupply': 'No barons in supply to place.',

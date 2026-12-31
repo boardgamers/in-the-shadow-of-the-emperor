@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Δεν θα εκτελέσεις άλλες ενέργειες σε αυτόν τον γύρο.",
   "actions.passUnspentSingle": "Έχεις ακόμη {count} αδιάθετο τάληρο.",
   "actions.passUnspentPlural": "Έχεις ακόμη {count} αδιάθετα τάληρα.",
+  "actions.passElectionCardsNoRival": "Αγόρασες {cards}, αλλά κανείς δεν έχει πάρει ακόμη την κάρτα Αντίπαλος ($0) — χωρίς Αντίπαλο, δεν θα διεξαχθεί Εκλογή Αυτοκράτορα στη Φάση VI!",
   "actions.err.noBaronsSupply": "Δεν υπάρχουν Βαρόνοι στο απόθεμα για τοποθέτηση.",
   "actions.err.noCitiesSupply": "Δεν υπάρχουν πόλεις στο απόθεμα για τοποθέτηση.",
   "actions.err.noBaronsPromote": "Δεν υπάρχουν Βαρόνοι στο απόθεμα για προαγωγή.",

@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "आप इस दौर में और कोई क्रिया नहीं कर पाएँगे।",
   "actions.passUnspentSingle": "आपके पास अभी भी {count} अप्रयुक्त थेलर शेष है।",
   "actions.passUnspentPlural": "आपके पास अभी भी {count} अप्रयुक्त थेलर शेष हैं।",
+  "actions.passElectionCardsNoRival": "आपने {cards} खरीदा है, लेकिन अभी तक किसी ने प्रतिद्वंद्वी ($0) नहीं लिया है — बिना प्रतिद्वंद्वी के, चरण VI में सम्राट चुनाव नहीं होगा!",
   "actions.err.noBaronsSupply": "रखने के लिए भंडार में कोई बैरन नहीं है।",
   "actions.err.noCitiesSupply": "रखने के लिए भंडार में कोई नगर नहीं है।",
   "actions.err.noBaronsPromote": "पदोन्नति के लिए भंडार में कोई बैरन नहीं है।",

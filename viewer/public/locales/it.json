@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Non potrai eseguire altre azioni in questo round.",
   "actions.passUnspentSingle": "Hai ancora {count} Tallero non speso.",
   "actions.passUnspentPlural": "Hai ancora {count} Talleri non spesi.",
+  "actions.passElectionCardsNoRival": "Hai acquistato {cards}, ma nessuno ha ancora preso Rivale ($0) — senza un Rivale, non ci sarà alcuna Elezione Imperiale nella Fase VI!",
   "actions.err.noBaronsSupply": "Nessun barone in riserva da piazzare.",
   "actions.err.noCitiesSupply": "Nessuna città in riserva da piazzare.",
   "actions.err.noBaronsPromote": "Nessun barone in riserva per la promozione.",

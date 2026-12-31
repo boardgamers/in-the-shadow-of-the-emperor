@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Nu vei mai efectua nicio acțiune în această rundă.",
   "actions.passUnspentSingle": "Mai ai {count} taler necheltuit.",
   "actions.passUnspentPlural": "Mai ai {count} taleri necheltuiți.",
+  "actions.passElectionCardsNoRival": "Ai cumpărat {cards}, dar nimeni nu a luat încă Rival ($0) — fără un Rival, nu va avea loc Alegerea Împăratului în Faza VI!",
   "actions.err.noBaronsSupply": "Nu mai ai Baroni în rezervă de plasat.",
   "actions.err.noCitiesSupply": "Nu mai ai orașe în rezervă de plasat.",
   "actions.err.noBaronsPromote": "Nu mai ai Baroni în rezervă pentru promovare.",

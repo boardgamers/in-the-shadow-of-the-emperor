@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "本輪你將無法再執行任何行動。",
   "actions.passUnspentSingle": "你還有 {count} 塔勒未使用。",
   "actions.passUnspentPlural": "你還有 {count} 塔勒未使用。",
+  "actions.passElectionCardsNoRival": "你購買了 {cards}，但目前還沒有人拿取挑戰者（$0）——沒有挑戰者，階段 VI 將不會舉行皇帝選舉！",
   "actions.err.noBaronsSupply": "供應區沒有可放置的男爵。",
   "actions.err.noCitiesSupply": "供應區沒有可放置的城市。",
   "actions.err.noBaronsPromote": "供應區沒有可用於晉升的男爵。",

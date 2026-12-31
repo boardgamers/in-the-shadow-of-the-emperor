@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "이번 라운드에서는 더 이상 행동할 수 없습니다.",
   "actions.passUnspentSingle": "아직 쓰지 않은 {count}탈러가 남아 있습니다.",
   "actions.passUnspentPlural": "아직 쓰지 않은 {count}탈러가 남아 있습니다.",
+  "actions.passElectionCardsNoRival": "{cards} 카드를 구매했지만, 아직 아무도 도전자($0)를 가져가지 않았습니다 — 도전자가 없으면 6단계에서 황제 선거가 열리지 않습니다!",
   "actions.err.noBaronsSupply": "공급처에 배치할 남작이 없습니다.",
   "actions.err.noCitiesSupply": "공급처에 배치할 도시가 없습니다.",
   "actions.err.noBaronsPromote": "공급처에 승진시킬 남작이 없습니다.",

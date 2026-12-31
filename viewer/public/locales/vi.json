@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Bạn sẽ không thể thực hiện thêm hành động nào trong vòng này.",
   "actions.passUnspentSingle": "Bạn vẫn còn {count} Thaler chưa tiêu.",
   "actions.passUnspentPlural": "Bạn vẫn còn {count} Thaler chưa tiêu.",
+  "actions.passElectionCardsNoRival": "Bạn đã mua {cards}, nhưng vẫn chưa ai lấy lá Đối thủ ($0) — nếu không có Đối thủ, sẽ không có Bầu cử Hoàng đế nào diễn ra ở Giai đoạn VI!",
   "actions.err.noBaronsSupply": "Không còn Nam tước trong kho để đặt.",
   "actions.err.noCitiesSupply": "Không còn thành phố trong kho để đặt.",
   "actions.err.noBaronsPromote": "Không còn Nam tước trong kho để thăng chức.",

@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Du kannst diese Runde keine weiteren Aktionen ausführen.",
   "actions.passUnspentSingle": "Du hast noch {count} unverbrauchten Taler.",
   "actions.passUnspentPlural": "Du hast noch {count} unverbrauchte Taler.",
+  "actions.passElectionCardsNoRival": "Du hast {cards} gekauft, aber noch niemand hat Rivale ($0) genommen — ohne einen Rivalen findet in Phase VI keine Kaiserwahl statt!",
   "actions.err.noBaronsSupply": "Keine Barone im Vorrat zum Platzieren.",
   "actions.err.noCitiesSupply": "Keine Städte im Vorrat zum Platzieren.",
   "actions.err.noBaronsPromote": "Keine Barone im Vorrat zur Beförderung.",

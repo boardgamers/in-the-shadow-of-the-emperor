@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Nie wykonasz już żadnych akcji w tej rundzie.",
   "actions.passUnspentSingle": "Nadal masz {count} niewydanego talara.",
   "actions.passUnspentPlural": "Nadal masz niewydane talary: {count}.",
+  "actions.passElectionCardsNoRival": "Kupiłeś: {cards}, ale nikt jeszcze nie wziął karty Rywal ($0) — bez Rywala w Fazie VI nie odbędzie się Elekcja Cesarza!",
   "actions.err.noBaronsSupply": "Brak Baronów w zasobach do wystawienia.",
   "actions.err.noCitiesSupply": "Brak miast w zasobach do wystawienia.",
   "actions.err.noBaronsPromote": "Brak Baronów w zasobach do awansu.",

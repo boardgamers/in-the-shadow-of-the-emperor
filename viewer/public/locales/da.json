@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Du kan ikke udføre flere handlinger denne runde.",
   "actions.passUnspentSingle": "Du har stadig {count} ubrugt Daler.",
   "actions.passUnspentPlural": "Du har stadig {count} ubrugte Dalere.",
+  "actions.passElectionCardsNoRival": "Du har købt {cards}, men ingen har taget Rival ($0) endnu — uden en Rival afholdes der intet Kejservalg i Fase VI!",
   "actions.err.noBaronsSupply": "Ingen baroner i forrådet til at placere.",
   "actions.err.noCitiesSupply": "Ingen byer i forrådet til at placere.",
   "actions.err.noBaronsPromote": "Ingen baroner i forrådet til forfremmelse.",

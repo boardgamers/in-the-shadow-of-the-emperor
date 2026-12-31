@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Ebben a fordulóban nem hajthatsz végre több akciót.",
   "actions.passUnspentSingle": "Még van {count} elköltetlen tallérod.",
   "actions.passUnspentPlural": "Még van {count} elköltetlen tallérod.",
+  "actions.passElectionCardsNoRival": "Megvásároltad: {cards}, de még senki nem vette el a Rivális ($0) kártyát — Rivális nélkül a VI. fázisban nem lesz császárválasztás!",
   "actions.err.noBaronsSupply": "Nincs több Báró a készletben.",
   "actions.err.noCitiesSupply": "Nincs több város a készletben.",
   "actions.err.noBaronsPromote": "Nincs Báró a készletben az előléptetéshez.",

@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Je kunt deze ronde geen acties meer uitvoeren.",
   "actions.passUnspentSingle": "Je hebt nog {count} ongebruikte Daalder.",
   "actions.passUnspentPlural": "Je hebt nog {count} ongebruikte Daalders.",
+  "actions.passElectionCardsNoRival": "Je hebt {cards} gekocht, maar niemand heeft nog Rivaal ($0) genomen — zonder Rivaal vindt er in Fase VI geen Keizerverkiezing plaats!",
   "actions.err.noBaronsSupply": "Geen barons in voorraad om te plaatsen.",
   "actions.err.noCitiesSupply": "Geen steden in voorraad om te plaatsen.",
   "actions.err.noBaronsPromote": "Geen barons in voorraad om te promoveren.",

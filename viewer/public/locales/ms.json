@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Anda tidak akan mengambil tindakan lagi pusingan ini.",
   "actions.passUnspentSingle": "Anda masih mempunyai {count} Thaler yang belum dibelanjakan.",
   "actions.passUnspentPlural": "Anda masih mempunyai {count} Thaler yang belum dibelanjakan.",
+  "actions.passElectionCardsNoRival": "Anda telah membeli {cards}, tetapi belum ada sesiapa yang mengambil Pencabar ($0) — tanpa Pencabar, tiada Pemilihan Maharaja akan berlaku dalam Fasa VI!",
   "actions.err.noBaronsSupply": "Tiada baron dalam bekalan untuk diletakkan.",
   "actions.err.noCitiesSupply": "Tiada kota dalam bekalan untuk diletakkan.",
   "actions.err.noBaronsPromote": "Tiada baron dalam bekalan untuk kenaikan pangkat.",

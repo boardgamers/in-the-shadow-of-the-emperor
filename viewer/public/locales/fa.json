@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "در ادامه این دور دیگر کنشی انجام نخواهید داد.",
   "actions.passUnspentSingle": "هنوز {count} تالر خرج‌نشده دارید.",
   "actions.passUnspentPlural": "هنوز {count} تالر خرج‌نشده دارید.",
+  "actions.passElectionCardsNoRival": "شما {cards} را خریده‌اید، اما هنوز کسی کارت «رقیب» ($0) را برنداشته است — بدون رقیب، در مرحله VI انتخابات امپراتور برگزار نخواهد شد!",
   "actions.err.noBaronsSupply": "بارونی در ذخیره برای قرار دادن نمانده است.",
   "actions.err.noCitiesSupply": "شهری در ذخیره برای قرار دادن نمانده است.",
   "actions.err.noBaronsPromote": "بارونی در ذخیره برای ترفیع نمانده است.",

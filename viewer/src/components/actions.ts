@@ -322,17 +322,33 @@ export class ActionsComponent {
     const passBtn = this.container.querySelector('#btn-pass-turn');
     if (passBtn) {
       passBtn.addEventListener('click', () => {
+        const warnings: string[] = [];
+        const electionCards: ActionCardId[] = ['pope', 'excommunication', 'church_influence'];
+        const heldElectionCards = electionCards.filter((id) =>
+          activePlayer.actionCardsUsedThisRound.includes(id)
+        );
+        if (
+          heldElectionCards.length > 0 &&
+          activePlayer.id !== data.emperorPlayer &&
+          data.rivalPlayer === undefined &&
+          data.cardSupply.rival > 0
+        ) {
+          const cards = heldElectionCards.map((id) => getCardUIData(id).name).join(', ');
+          warnings.push(t('actions.passElectionCardsNoRival', { cards }));
+        }
         const thalers = activePlayer.thalers;
-        const unspent = thalers > 0
-          ? t(thalers === 1 ? 'actions.passUnspentSingle' : 'actions.passUnspentPlural', { count: thalers })
-          : undefined;
+        if (thalers > 0) {
+          warnings.push(
+            t(thalers === 1 ? 'actions.passUnspentSingle' : 'actions.passUnspentPlural', { count: thalers })
+          );
+        }
         this.callbacks.onRequestConfirmation(
           t('actions.passConfirmTitle'),
           t('actions.passConfirmMsg'),
           () => {
             this.callbacks.onSendMove({ type: 'pass_action_phase' });
           },
-          { warning: unspent }
+          { warning: warnings.length > 0 ? warnings.join('\n') : undefined }
         );
       });
     }

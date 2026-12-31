@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Vous ne pourrez plus effectuer d'actions cette manche.",
   "actions.passUnspentSingle": "Il vous reste {count} Thaler non dépensé.",
   "actions.passUnspentPlural": "Il vous reste {count} Thalers non dépensés.",
+  "actions.passElectionCardsNoRival": "Vous avez acheté {cards}, mais personne n'a encore pris Rival ($0) — sans Rival, aucune Élection Impériale n'aura lieu en Phase VI !",
   "actions.err.noBaronsSupply": "Aucun baron en réserve à placer.",
   "actions.err.noCitiesSupply": "Aucune ville en réserve à placer.",
   "actions.err.noBaronsPromote": "Aucun baron en réserve pour la promotion.",

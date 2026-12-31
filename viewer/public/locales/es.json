@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "No podrás realizar más acciones esta ronda.",
   "actions.passUnspentSingle": "Aún tienes {count} Tálero sin gastar.",
   "actions.passUnspentPlural": "Aún tienes {count} Táleros sin gastar.",
+  "actions.passElectionCardsNoRival": "Has comprado {cards}, pero nadie ha tomado Rival ($0) todavía — ¡sin un Rival, no habrá Elección Imperial en la Fase VI!",
   "actions.err.noBaronsSupply": "No hay barones en reserva para colocar.",
   "actions.err.noCitiesSupply": "No hay ciudades en reserva para colocar.",
   "actions.err.noBaronsPromote": "No hay barones en reserva para ascender.",

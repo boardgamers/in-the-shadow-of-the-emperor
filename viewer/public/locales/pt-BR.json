@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Você não poderá fazer mais ações nesta rodada.",
   "actions.passUnspentSingle": "Você ainda tem {count} Táler não gasto.",
   "actions.passUnspentPlural": "Você ainda tem {count} Táleres não gastos.",
+  "actions.passElectionCardsNoRival": "Você comprou {cards}, mas ninguém pegou Rival ($0) ainda — sem um Rival, não haverá Eleição Imperial na Fase VI!",
   "actions.err.noBaronsSupply": "Sem barões no suprimento para posicionar.",
   "actions.err.noCitiesSupply": "Sem cidades no suprimento para posicionar.",
   "actions.err.noBaronsPromote": "Sem barões no suprimento para promover.",

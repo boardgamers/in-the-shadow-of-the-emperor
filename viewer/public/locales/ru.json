@@ -291,6 +291,7 @@
   "actions.passConfirmMsg": "Вы больше не сможете выполнять действия в этом раунде.",
   "actions.passUnspentSingle": "У вас остался {count} непотраченный талер.",
   "actions.passUnspentPlural": "У вас остались непотраченные талеры: {count}.",
+  "actions.passElectionCardsNoRival": "Вы купили {cards}, но никто ещё не взял карту «Соперник» ($0) — без Соперника Выборы Императора в Фазе VI не состоятся!",
   "actions.err.noBaronsSupply": "В запасе нет Баронов для выставления.",
   "actions.err.noCitiesSupply": "В запасе нет городов для выставления.",
   "actions.err.noBaronsPromote": "В запасе нет Баронов для повышения.",
