@@ -1889,18 +1889,22 @@ export class BoardRenderer {
       const idx = parseInt(parts[2], 10) - 1;
       const city = electorate?.citySpaces[idx];
       let occupantStr = t('board.city.empty');
+      let hintStr = t('board.city.emptyHint');
       if (city) {
         if (city.player === 'empire') {
           occupantStr = t('board.city.imperial');
+          hintStr = t('board.city.imperialHint');
         } else {
           occupantStr = t('board.city.player', {
             player: this.formatPlayerRef(Number(city.player))
           });
+          hintStr = t('board.city.playerHint');
         }
       }
       return `
         <div class="tooltip-title">🏙️ ${regionTitle}</div>
         <div class="tooltip-desc">${escapeHtml(occupantStr)}</div>
+        <div class="tooltip-desc">${escapeHtml(hintStr)}</div>
         ${selectPrompt}
       `;
     }
