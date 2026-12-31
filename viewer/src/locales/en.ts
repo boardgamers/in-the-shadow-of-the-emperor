@@ -93,9 +93,10 @@ export const EN_MESSAGES = {
   'board.city.empty': 'Empty city space',
   'board.city.imperial': '🏛️ Imperial City',
   'board.city.player': '🏰 City of {player}',
-  'board.city.emptyHint': 'Player cities score +1/+1/+2 VP (1st/2nd/3rd), add +1 PP, and pay +1 thaler in Income (+1 to a foreign Elector).',
-  'board.city.playerHint': '+1 PP · +1 thaler in Income (and +1 to the Elector if another player).',
-  'board.city.imperialHint': '+1 PP for the Emperor (no thaler income).',
+  'board.city.power': 'Power',
+  'board.city.income': 'Income',
+  'board.city.electorTax': 'Elector tax ({name})',
+  'board.city.vpProgression': '1st / 2nd / 3rd',
   'board.castle.empty': 'Empty castle',
   'board.castle.occupied': 'Castle garrisoned by Knight of {player}',
   'board.region.elector': '{electorate} Elector',
@@ -610,7 +611,25 @@ export const EN_MESSAGES = {
   'tutorial.ch5.s7.hint': 'Click any highlighted empty city space on the board to build the Empire City.',
   'tutorial.ch5.s7.err': 'Click an empty city space on the board to place the Empire City.',
   'tutorial.ch5.done.title': 'Hail the New Emperor!',
-  'tutorial.ch5.done.text': 'You prepared Excommunication and Pope before taking Rival, won the secret ballot, ascended the throne, and claimed Round 2’s Imperial reward (+2 VP and an Empire City). You are ready to rule the Empire!'
+  'tutorial.ch5.done.text': 'You prepared Excommunication and Pope before taking Rival, won the secret ballot, ascended the throne, and claimed Round 2’s Imperial reward (+2 VP and an Empire City). You are ready to rule the Empire!',
+
+  // Tutorial Chapter 6: Cities, Income & Taxes
+  'tutorial.ch6.s1.title': 'Cities, Income & Taxes',
+  'tutorial.ch6.s1.text': 'Each dynasty starts with 3 cities in supply: your 1st and 2nd cities score +1 VP, and your 3rd (last) city scores +2 VP! In Phase I (Income), you gain 6 basic thalers + 1 per own city + 1 per foreign player’s city in electorates where you are Elector (taxes) + 2 for holding Saxony, up to the 12-thaler cap.',
+  'tutorial.ch6.s2.title': 'Build Your 3rd City (+2 VP)',
+  'tutorial.ch6.s2.text': 'You already have 2 cities built (1 left in supply) and hold Saxony, where Otto also built a city. Spend your last $4 on Ordinance to place your 3rd city in Saxony and score +2 VP!',
+  'tutorial.ch6.s2.hint': 'Buy Ordinance ($4) in the Action Cards Market (or click the empty city space in Saxony) to place your 3rd city.',
+  'tutorial.ch6.s2.err': 'Buy Ordinance ($4) and build your 3rd city in Saxony.',
+  'tutorial.ch6.s3.title': 'Collect Phase I Income',
+  'tutorial.ch6.s3.text': 'You are down to $0—now click Pass to end Round 2! When Round 3 begins, Phase I Income pays 6 basic + 3 own cities + 1 tax on Otto’s city in Saxony + 2 Saxony privilege = +$12, filling your treasury to the cap!',
+  'tutorial.ch6.s3.hint': 'Click Pass at the top right of the Action Cards Market and confirm.',
+  'tutorial.ch6.s3.err': 'Click Pass to finish Round 2 and collect Round 3 Income.',
+  'tutorial.ch6.s4.title': 'Spend Your Full Treasury',
+  'tutorial.ch6.s4.text': 'Your treasury jumped from $0 straight to $12 (the cap)! Notice Imperial Cities like the one in Bohemia add +1 PP for the Emperor, but never pay thalers. Spend $5 on Permit → Couple to drop a 2-PP Couple into Bohemia!',
+  'tutorial.ch6.s4.hint': 'Click Couple ($5) on the Permit card (or click an empty noble space in Bohemia), then place your Couple in Bohemia.',
+  'tutorial.ch6.s4.err': 'Buy Permit → Couple ($5) and place a Couple in Bohemia.',
+  'tutorial.ch6.done.title': 'Imperial Treasurer!',
+  'tutorial.ch6.done.text': 'You scored +2 VP from your 3rd city, taxed Otto’s foreign city in Saxony, and filled your treasury to the 12-thaler cap! Tip: try to spend down before Phase I so excess income isn’t lost to the 12-thaler cap.'
 } as const;
 
 export type MessageKey = keyof typeof EN_MESSAGES;

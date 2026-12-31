@@ -94,6 +94,24 @@ describe('Interactive tutorial chapters', () => {
         );
       }
     },
+    'cities-and-income': {
+      actions: [
+        'continue',
+        { type: 'buy_action_card', cardId: 'ordinance', targetData: { electorate: 'saxony', spaceIndex: 2 } },
+        { type: 'pass_action_phase' },
+        {
+          type: 'buy_action_card',
+          cardId: 'permit',
+          targetData: { electorate: 'bohemia', spaceIndex: 0, side: 'couple' }
+        }
+      ],
+      assertFinal: (state) => {
+        assert.equal(state.round, 3);
+        assert.equal(state.players[0].citiesInSupply, 0);
+        assert.equal(state.players[0].victoryPoints, 6);
+        assert.equal(state.players[0].thalers, 7); // 12 cap - 5 Permit Couple
+      }
+    },
     'aging-and-doctor': {
       actions: [
         'continue',

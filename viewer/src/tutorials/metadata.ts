@@ -7,6 +7,7 @@ export interface TutorialSectionMeta {
 export type TutorialChapterId =
   | 'actions-and-power'
   | 'knights-and-privileges'
+  | 'cities-and-income'
   | 'aging-and-doctor'
   | 'descendants-and-marriage'
   | 'imperial-election';
@@ -45,6 +46,13 @@ export const TUTORIAL_CHAPTERS: TutorialChapterMeta[] = [
     version: 1,
     title: 'Knights, Castles & Privileges',
     description: 'Use free Electorate privileges, push rival knights, garrison castles, and deploy the Gray Eminence.',
+    section: 'basics'
+  },
+  {
+    id: 'cities-and-income',
+    version: 1,
+    title: 'Cities, Income & Taxes',
+    description: 'Build your 3rd city for +2 VP, tax foreign cities as Elector, and collect full Phase I income.',
     section: 'basics'
   },
   {

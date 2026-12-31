@@ -37,10 +37,45 @@ const CARD_PATTERN = new RegExp(
 
 export function formatLogMessage(message: string): string {
   const localized = localizeChronicleMessage(message);
-  return escapeHtml(localized).replace(
+  let html = escapeHtml(localized).replace(
     CARD_PATTERN,
     (_match, prefix: string, cardName: string) => `${prefix}<b class="log-action-card"><i>${cardName}</i></b>`
   );
+
+  // Inline visual pictograms for VP, thalers, and Power Points
+  html = html
+    .replace(
+      /\(([+-]\d+)\s+VP\)/gi,
+      '<span class="prose-pill pill-vp"><span aria-hidden="true">⭐</span> $1 VP</span>'
+    )
+    .replace(
+      /(?<!>)\b([+-]\d+)\s+VP\b/gi,
+      '<span class="prose-pill pill-vp"><span aria-hidden="true">⭐</span> $1 VP</span>'
+    )
+    .replace(
+      /\(\s*([+-])\s*(\d+)\s+thalers?\s*\)/gi,
+      (_m, sign: string, amount: string) =>
+        `<span class="prose-pill pill-coin"><span aria-hidden="true">💰</span> ${sign === '-' ? '−' : '+'}${amount}</span>`
+    )
+    .replace(
+      /(?<!>)\b([+-])(\d+)\s+thalers?\b/gi,
+      (_m, sign: string, amount: string) =>
+        `<span class="prose-pill pill-coin"><span aria-hidden="true">💰</span> ${sign === '-' ? '−' : '+'}${amount}</span>`
+    )
+    .replace(
+      /\breceived\s+(\d+)\s+thalers?\b/gi,
+      'received <span class="prose-pill pill-coin"><span aria-hidden="true">💰</span> +$1</span>'
+    )
+    .replace(
+      /\bgains\s+(\d+)\s+VP\b/gi,
+      'gains <span class="prose-pill pill-vp"><span aria-hidden="true">⭐</span> +$1 VP</span>'
+    )
+    .replace(
+      /\((\d+)\s+PP\)/g,
+      '<span class="prose-pill pill-pp"><span aria-hidden="true">⚔️</span> $1 PP</span>'
+    );
+
+  return html;
 }
 
 export class LogComponent {

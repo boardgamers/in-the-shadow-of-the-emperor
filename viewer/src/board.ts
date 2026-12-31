@@ -26,6 +26,7 @@ import { t } from './i18n.js';
 import type { MessageKey } from './locales/en.js';
 import type { SoundCue } from './audio.js';
 import type { BoardStateDiff } from './recap.js';
+import { formatLogMessage } from './components/log.js';
 import { BOARD_HEIGHT, BOARD_WIDTH, getRegionById, getSpaceRegion, getThroneRegion, REGIONS } from './regions.js';
 import type { Aristocrat, City, ElectorateId, GameData, Knight, RegionData } from './types.js';
 
@@ -685,7 +686,7 @@ export class BoardRenderer {
       : '';
     const linesHtml = summary.lines
       .slice(0, 2)
-      .map((line) => `<div class="callout-line">${escapeHtml(line)}</div>`)
+      .map((line) => `<div class="callout-line">${formatLogMessage(line)}</div>`)
       .join('');
     this.calloutEl.innerHTML = `
       <div class="callout-card"${accent}>
@@ -1888,23 +1889,60 @@ export class BoardRenderer {
     if (region.id.includes('city')) {
       const idx = parseInt(parts[2], 10) - 1;
       const city = electorate?.citySpaces[idx];
-      let occupantStr = t('board.city.empty');
-      let hintStr = t('board.city.emptyHint');
-      if (city) {
-        if (city.player === 'empire') {
-          occupantStr = t('board.city.imperial');
-          hintStr = t('board.city.imperialHint');
-        } else {
-          occupantStr = t('board.city.player', {
-            player: this.formatPlayerRef(Number(city.player))
+      const onePp = `+${t('board.power.points', { points: 1 })}`;
+      const rows: { label: string; badge: string }[] = [];
+      let titleHtml = `🏙️ ${regionTitle}`;
+
+      if (!city) {
+        rows.push(
+          { label: t('board.city.power'), badge: `⚔️ ${onePp}` },
+          { label: t('board.city.income'), badge: '💰 +1' },
+          { label: t('board.city.vpProgression'), badge: `⭐ +1 / +1 / +2` }
+        );
+      } else if (city.player === 'empire') {
+        titleHtml = escapeHtml(t('board.city.imperial'));
+        const empSeat = this.currentState?.emperorPlayer;
+        const empName =
+          empSeat !== undefined
+            ? (this.currentState?.players[empSeat]?.name ?? t('common.theEmperor'))
+            : t('common.theEmperor');
+        rows.push({ label: `${t('board.city.power')} · ${empName}`, badge: `⚔️ ${onePp}` });
+      } else {
+        const ownerSeat = Number(city.player);
+        const ownerHex = getPlayerHex(this.currentState, ownerSeat, this.renderOptions.bgs);
+        const ownerName =
+          this.currentState?.players[ownerSeat]?.name ?? t('common.playerFallback', { num: ownerSeat + 1 });
+        titleHtml = `<span class="tooltip-power-dot" style="background: ${ownerHex}; display: inline-block; margin-inline-end: 6px;"></span>${escapeHtml(t('board.city.player', { player: ownerName }))}`;
+        rows.push(
+          { label: t('board.city.power'), badge: `⚔️ ${onePp}` },
+          { label: t('board.city.income'), badge: '💰 +1' }
+        );
+        const elector = electorate?.elector;
+        if (elector && elector.player !== ownerSeat) {
+          const electorName =
+            this.currentState?.players[elector.player]?.name ??
+            t('common.playerFallback', { num: elector.player + 1 });
+          rows.push({
+            label: t('board.city.electorTax', { name: electorName }),
+            badge: '💰 +1'
           });
-          hintStr = t('board.city.playerHint');
         }
       }
+
+      const listHtml = rows
+        .map(
+          (row) => `
+            <li class="tooltip-power-item">
+              <span>${escapeHtml(row.label)}</span>
+              <span class="tooltip-power-item-pts">${escapeHtml(row.badge)}</span>
+            </li>
+          `
+        )
+        .join('');
+
       return `
-        <div class="tooltip-title">🏙️ ${regionTitle}</div>
-        <div class="tooltip-desc">${escapeHtml(occupantStr)}</div>
-        <div class="tooltip-desc">${escapeHtml(hintStr)}</div>
+        <div class="tooltip-title">${titleHtml}</div>
+        <ul class="tooltip-power-details" style="padding-inline-start: 0; margin-top: 6px;">${listHtml}</ul>
         ${selectPrompt}
       `;
     }

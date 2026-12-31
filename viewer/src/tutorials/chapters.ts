@@ -1128,12 +1128,151 @@ function createImperialElectionChapter(): TutorialOptions<GameData, Move> {
   };
 }
 
+// ============================================================
+// Chapter 6: Cities, Income & Taxes
+// ============================================================
+function createCitiesAndIncomeChapter(): TutorialOptions<GameData, Move> {
+  const meta = getTutorialChapterMeta('cities-and-income');
+
+  const initialState = () =>
+    createPreparedState({
+      seed: 'itsote-tutorial-cities-and-income-v1',
+      round: 2,
+      phase: 'phase_4_actions',
+      emperorPlayer: 1,
+      activePlayerIndex: 0,
+      thalers: [4, 5, 5],
+      vp: [4, 5, 3],
+      setup: (s) => {
+        s.emperorNoble = noble(1, 'baron', 25, 'emp');
+
+        // Saxony (Secular): You hold Saxony (+2 thalers privilege!) + your 1st city + Otto's foreign city (+1 tax!).
+        // City space 2 is empty for your 3rd (last) city (+2 VP!).
+        s.electorates.saxony.elector = noble(0, 'couple', 25, 'sa-e');
+        s.electorates.saxony.citySpaces[0] = city(0, 'sa-yc1');
+        s.electorates.saxony.citySpaces[1] = city(1, 'sa-oc');
+
+        // Rhein (Secular): You hold Rhein + your 2nd city (leaving 1 city in supply!).
+        s.electorates.rhein.elector = noble(0, 'couple', 25, 'rh-e');
+        s.electorates.rhein.citySpaces[0] = city(0, 'rh-yc2');
+
+        // Clean background electorates (no opponent unmarried Barons on aristocrat spaces,
+        // so Round 3 Phase III resolves smoothly straight into Round 3 Phase IV with $12!).
+        s.electorates.trier.elector = noble(2, 'baron', 25, 'tr-e');
+        s.electorates.koln.elector = noble(1, 'baron', 25, 'ko-e');
+        s.electorates.mainz.elector = noble(2, 'baron', 25, 'ma-e');
+        s.electorates.brandenburg.elector = noble(2, 'couple', 25, 'br-e');
+
+        s.electorates.bohemia.elector = noble(1, 'couple', 25, 'bo-e');
+        s.electorates.bohemia.citySpaces[0] = city('empire', 'bo-emp');
+
+        s.log.push({
+          round: 2,
+          phase: 'phase_4_actions',
+          message: 'Phase IV: Actions',
+          kind: 'header',
+          timestamp: 0
+        });
+      }
+    });
+
+  const opponentScript: OpponentScript = (state, player) => {
+    if (state.phase === 'phase_4_actions') {
+      return { type: 'pass_action_phase' };
+    }
+    if (state.phase === 'phase_7_emperor_action' && player === state.emperorPlayer) {
+      return placeFirstEmptyEmpireCity(state, ['bohemia', 'trier', 'mainz']);
+    }
+    return undefined;
+  };
+
+  return {
+    game: TUTORIAL_GAME_ID,
+    id: meta.id,
+    version: meta.version,
+    initialState,
+    move: makeMoveRunner(opponentScript),
+    steps: [
+      {
+        id: 'intro',
+        title: t('tutorial.ch6.s1.title'),
+        text: t('tutorial.ch6.s1.text'),
+        target: 'players'
+      },
+      {
+        id: 'build-third-city',
+        title: t('tutorial.ch6.s2.title'),
+        text: t('tutorial.ch6.s2.text'),
+        hint: t('tutorial.ch6.s2.hint'),
+        target: 'actions',
+        validateMove: (_state, m) => {
+          if (
+            m.type !== 'buy_action_card' ||
+            m.cardId !== 'ordinance' ||
+            m.targetData?.electorate !== 'saxony'
+          ) {
+            return t('tutorial.ch6.s2.err');
+          }
+          return undefined;
+        },
+        complete: (state) =>
+          state.players[0].citiesInSupply === 0 && state.players[0].victoryPoints >= 6
+      },
+      {
+        id: 'pass-for-income',
+        title: t('tutorial.ch6.s3.title'),
+        text: t('tutorial.ch6.s3.text'),
+        hint: t('tutorial.ch6.s3.hint'),
+        target: 'actions',
+        validateMove: (_state, m) => {
+          if (m.type !== 'pass_action_phase') {
+            return t('tutorial.ch6.s3.err');
+          }
+          return undefined;
+        },
+        complete: (state) =>
+          state.round === 3 &&
+          state.phase === 'phase_4_actions' &&
+          state.players[0].thalers === 12
+      },
+      {
+        id: 'spend-income',
+        title: t('tutorial.ch6.s4.title'),
+        text: t('tutorial.ch6.s4.text'),
+        hint: t('tutorial.ch6.s4.hint'),
+        target: 'actions',
+        validateMove: (_state, m) => {
+          if (
+            m.type !== 'buy_action_card' ||
+            m.cardId !== 'permit' ||
+            m.targetData?.side !== 'couple' ||
+            m.targetData?.electorate !== 'bohemia'
+          ) {
+            return t('tutorial.ch6.s4.err');
+          }
+          return undefined;
+        },
+        complete: (state) =>
+          state.electorates.bohemia.aristocratSpaces.some(
+            (piece) => piece !== null && 'side' in piece && piece.player === 0 && piece.side === 'couple'
+          )
+      }
+    ],
+    completion: {
+      title: t('tutorial.ch6.done.title'),
+      text: t('tutorial.ch6.done.text')
+    }
+  };
+}
+
 export function createChapterOptions(chapterId: TutorialChapterId): TutorialOptions<GameData, Move> {
   switch (chapterId) {
     case 'actions-and-power':
       return createActionsAndPowerChapter();
     case 'knights-and-privileges':
       return createKnightsAndPrivilegesChapter();
+    case 'cities-and-income':
+      return createCitiesAndIncomeChapter();
     case 'aging-and-doctor':
       return createAgingAndDoctorChapter();
     case 'descendants-and-marriage':

@@ -10,6 +10,7 @@ import { DialogsComponent } from './components/dialogs.js';
 import { HeaderComponent } from './components/header.js';
 import { LogComponent } from './components/log.js';
 import { PlayersComponent } from './components/players.js';
+import { formatLogMessage } from './components/log.js';
 import { getElectorateShortName } from './constants.js';
 import { applyLocaleAttributes, setLocale, t } from './i18n.js';
 import type { MessageKey } from './locales/en.js';
@@ -279,7 +280,7 @@ export function mountGameUI({
       : '';
     const linesHtml = frame.lines
       .slice(0, 5)
-      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .map((line) => `<li>${formatLogMessage(line)}</li>`)
       .join('');
 
     recapBarEl.hidden = false;

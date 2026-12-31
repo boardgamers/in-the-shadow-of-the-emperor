@@ -3014,6 +3014,56 @@
   line-height: 1.38;
 }
 
+.itsote-app .prose-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+  margin: 0 1px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.itsote-app .prose-pill.pill-vp {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: var(--vp-color);
+}
+
+.itsote-app .prose-pill.pill-coin {
+  background: rgba(234, 179, 8, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  color: var(--thaler-color);
+}
+
+.itsote-app .prose-pill.pill-pp {
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.42);
+  color: var(--text-strong);
+}
+
+.itsote-app[data-theme="light"] .prose-pill.pill-vp {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+
+.itsote-app[data-theme="light"] .prose-pill.pill-coin {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.itsote-app[data-theme="light"] .prose-pill.pill-pp {
+  background: #e0e7ff;
+  border-color: #4f46e5;
+  color: #312e81;
+}
+
 /* SVG Board Transition Highlights, Ripples & Floating Badges */
 .itsote-app .fx-changed-ring {
   fill: rgba(250, 204, 21, 0.14);
