@@ -1499,6 +1499,52 @@ body {
   color: var(--pink-badge-fg);
 }
 
+.itsote-app .offspring-arrow {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1;
+  user-select: none;
+}
+
+.itsote-app[dir="rtl"] .offspring-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.itsote-app .offspring-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.74rem;
+  border: 1px dashed currentColor;
+  cursor: help;
+}
+
+.itsote-app .offspring-son {
+  background-color: color-mix(in srgb, var(--blue-badge-bg) 55%, transparent);
+  color: var(--blue-badge-fg);
+}
+
+.itsote-app .offspring-daughter {
+  background-color: color-mix(in srgb, var(--pink-badge-bg) 55%, transparent);
+  color: var(--pink-badge-fg);
+}
+
+.itsote-app .offspring-none {
+  background-color: transparent;
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+  font-weight: 600;
+}
+
+.itsote-app .offspring-symbol {
+  font-size: 0.85em;
+  line-height: 1;
+}
+
 .itsote-app .none-text {
   color: var(--text-subtle);
   font-style: italic;

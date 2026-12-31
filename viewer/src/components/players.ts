@@ -68,6 +68,24 @@ export class PlayersComponent {
                 (c) => getCardColor(c) === 'pink'
               ).length;
 
+              // Forecast next round's Phase III descendant (omitted in final Round 5 or after game end).
+              let offspringHtml = '';
+              if (data.round < 5 && data.phase !== 'game_ended' && !player.dropped) {
+                if (blueCount > pinkCount) {
+                  const reason = t('players.offspring.sonTitle', { blue: blueCount, pink: pinkCount });
+                  offspringHtml = `<span class="offspring-arrow" aria-hidden="true">→</span><span class="offspring-badge offspring-son" title="${escapeHtml(reason)}"><span class="offspring-symbol" aria-hidden="true">♂</span> ${escapeHtml(t('players.offspring.son'))}</span>`;
+                } else if (blueCount + pinkCount > 0) {
+                  const reason =
+                    pinkCount > blueCount
+                      ? t('players.offspring.daughterMoreTitle', { blue: blueCount, pink: pinkCount })
+                      : t('players.offspring.daughterTieTitle', { blue: blueCount, pink: pinkCount });
+                  offspringHtml = `<span class="offspring-arrow" aria-hidden="true">→</span><span class="offspring-badge offspring-daughter" title="${escapeHtml(reason)}"><span class="offspring-symbol" aria-hidden="true">♀</span> ${escapeHtml(t('players.offspring.daughter'))}</span>`;
+                } else {
+                  const reason = t('players.offspring.noneTitle');
+                  offspringHtml = `<span class="offspring-arrow" aria-hidden="true">→</span><span class="offspring-badge offspring-none" title="${escapeHtml(reason)}">${escapeHtml(t('players.offspring.none'))}</span>`;
+                }
+              }
+
               const badgesHtml = badges
                 .filter((badge) => Boolean(badge.url))
                 .map(
@@ -147,6 +165,7 @@ export class PlayersComponent {
                     <span class="card-count-badge pink-badge" title="${escapeHtml(t('players.pinkCardsTitle'))}">
                       💍 ${escapeHtml(t('players.pinkCount', { count: pinkCount }))}
                     </span>
+                    ${offspringHtml}
                   </div>
 
                   <!-- Cards used this round -->

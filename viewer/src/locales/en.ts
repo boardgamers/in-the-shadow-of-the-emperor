@@ -278,6 +278,13 @@ export const EN_MESSAGES = {
   'players.pinkCardsTitle': 'Pink action cards acquired this round',
   'players.blueCount': '{count} Blue',
   'players.pinkCount': '{count} Pink',
+  'players.offspring.son': 'Son',
+  'players.offspring.daughter': 'Daughter',
+  'players.offspring.none': 'None',
+  'players.offspring.sonTitle': 'Next round (Phase III): 1 Son — strictly more Blue than Pink cards ({blue} > {pink}).',
+  'players.offspring.daughterMoreTitle': 'Next round (Phase III): 1 Daughter — more Pink than Blue cards ({pink} > {blue}).',
+  'players.offspring.daughterTieTitle': 'Next round (Phase III): 1 Daughter — tied Blue and Pink cards ({blue} = {pink}; ties yield a Daughter).',
+  'players.offspring.noneTitle': 'Next round (Phase III): No descendant — no Blue or Pink cards acquired this round yet.',
   'players.usedThisRoundLabel': 'Used this round:',
   'players.viewProfile': 'View {name}’s profile',
 
