@@ -203,8 +203,11 @@ export function handleActionMove(data: GameData, move: Move, player: number): vo
       }
       if (move.cardId === 'gray_eminence') {
         const brandenburg = data.electorates['brandenburg'];
-        if (!brandenburg.elector || brandenburg.elector.player !== player) {
+        if (!brandenburg || brandenburg.isClosed || !brandenburg.elector || brandenburg.elector.player !== player) {
           throw new Error('Only the Elector of Brandenburg may take Gray Eminence.');
+        }
+        if (brandenburg.privilegeUsed) {
+          throw new Error('Brandenburg privilege has already been used this round.');
         }
       }
       if (move.cardId === 'promotion' && !hasPromotableKnight(data, player)) {
@@ -221,6 +224,9 @@ export function handleActionMove(data: GameData, move: Move, player: number): vo
       if (move.cardId !== 'knight') {
         data.cardSupply[move.cardId]--;
         pState.actionCardsUsedThisRound.push(move.cardId);
+      }
+      if (move.cardId === 'gray_eminence') {
+        data.electorates['brandenburg'].privilegeUsed = true;
       }
 
       // If rival was taken, player's Phase IV ends immediately
@@ -651,6 +657,7 @@ function executePrivilege(
 
     case 'brandenburg': {
       // Take Gray Eminence card
+      data.cardSupply['gray_eminence'] = Math.max(0, (data.cardSupply['gray_eminence'] ?? 1) - 1);
       pState.actionCardsUsedThisRound.push('gray_eminence');
       data.log.push({
         round: data.round,

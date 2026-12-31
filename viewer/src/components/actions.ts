@@ -145,7 +145,8 @@ export class ActionsComponent {
       'excommunication',
       'indulgence',
       'knight',
-      'rival'
+      'rival',
+      'gray_eminence'
     ];
 
     const headerSubtitle = canAct && activePlayer
@@ -213,15 +214,21 @@ export class ActionsComponent {
               const card = getCardUIData(cardId);
               const knightsOnBoard = cardId === 'knight' && refPlayer ? this.countKnightsOnBoard(data, refPlayer.id) : 0;
               const promotableKnights = cardId === 'promotion' && refPlayer ? this.countKnightsOnAristocratSpaces(data, refPlayer.id) : 0;
-              const remaining = data.cardSupply[cardId] ?? 0;
+              const brandenburg = data.electorates.brandenburg;
+              const remaining = cardId === 'gray_eminence'
+                ? (brandenburg?.isClosed || brandenburg?.privilegeUsed ? 0 : Math.min(1, data.cardSupply.gray_eminence ?? 1))
+                : (data.cardSupply[cardId] ?? 0);
               const stockDescription = cardId === 'knight' && refPlayer
                 ? t('actions.knightStock', { supply: refPlayer.knightsInSupply, board: knightsOnBoard })
                 : t('actions.stockLabel', { remaining });
               const isAvailable = cardId === 'knight' && refPlayer
                 ? refPlayer.knightsInSupply > 0 || knightsOnBoard > 0
-                : (data.cardSupply[cardId] ?? 0) > 0;
+                : remaining > 0;
               const canAfford = refPlayer ? refPlayer.thalers >= card.cost : false;
               const isRivalDisabled = cardId === 'rival' && refPlayer ? (data.emperorPlayer === refPlayer.id || data.rivalPlayer !== null) : false;
+              const isGrayEminenceDisabled = cardId === 'gray_eminence'
+                ? (!brandenburg || brandenburg.isClosed || brandenburg.privilegeUsed || !refPlayer || brandenburg.elector?.player !== refPlayer.id)
+                : false;
               const isResourceUnavailable = refPlayer
                 ? (cardId === 'ordinance' && refPlayer.citiesInSupply <= 0)
                   || (cardId === 'promotion' && (refPlayer.baronsInSupply <= 0 || promotableKnights === 0))
@@ -230,7 +237,7 @@ export class ActionsComponent {
               const isPermit = cardId === 'permit';
               const canAffordCouplePermit = isPermit && refPlayer ? refPlayer.thalers >= 5 : false;
               const cardDimmed = canAct
-                ? (!isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable)
+                ? (!isAvailable || !canAfford || isRivalDisabled || isGrayEminenceDisabled || isResourceUnavailable)
                 : (cardId !== 'knight' && remaining === 0);
 
               return `
@@ -269,8 +276,8 @@ export class ActionsComponent {
                       </div>
                     `
                         : `
-                      <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="${cardId}" ${!canAct || !isAvailable || !canAfford || isRivalDisabled || isResourceUnavailable ? 'disabled' : ''}>
-                        ${escapeHtml(t('common.buy'))} <span class="btn-card-price">($${card.cost})</span>
+                      <button type="button" class="btn btn-sm btn-primary btn-buy-card" data-card="${cardId}" ${!canAct || !isAvailable || !canAfford || isRivalDisabled || isGrayEminenceDisabled || isResourceUnavailable ? 'disabled' : ''}>
+                        ${escapeHtml(t(card.cost === 0 ? 'common.take' : 'common.buy'))} <span class="btn-card-price">($${card.cost})</span>
                       </button>
                     `
                     }
@@ -451,6 +458,11 @@ export class ActionsComponent {
     activePlayer: GameData['players'][number],
     permitSide: 'baron' | 'couple' | null
   ): void {
+    if (cardId === 'gray_eminence') {
+      this.callbacks.onSendMove({ type: 'use_privilege', electorate: 'brandenburg' });
+      return;
+    }
+
     if (cardId === 'rival') {
       this.callbacks.onRequestConfirmation(
         t('actions.confirm.rival.title'),
@@ -488,11 +500,6 @@ export class ActionsComponent {
         () => this.sendCardMove(cardId),
         { tone: 'info', confirmLabel: t('common.buy') }
       );
-      return;
-    }
-
-    if (cardId === 'gray_eminence') {
-      this.sendCardMove(cardId);
       return;
     }
 
