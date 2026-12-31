@@ -6,6 +6,8 @@
  */
 
 export type SoundCue =
+  | 'hover'
+  | 'select'
   | 'place'
   | 'knight'
   | 'city'
@@ -30,6 +32,8 @@ interface CueRecipe {
 }
 
 const RECIPES: Record<SoundCue, CueRecipe> = {
+  hover: { notes: [640], waveform: 'sine', duration: 0.05, stepMs: 0, gain: 0.08, pitchEnd: 0.97 },
+  select: { notes: [520, 620], waveform: 'sine', duration: 0.075, stepMs: 30, gain: 0.15, pitchEnd: 0.98 },
   place: { notes: [330, 440], waveform: 'triangle', duration: 0.14, stepMs: 55, gain: 0.28, pitchEnd: 0.96 },
   knight: { notes: [520, 660], waveform: 'triangle', duration: 0.11, stepMs: 45, gain: 0.26, pitchEnd: 0.94 },
   city: { notes: [262, 330, 392], waveform: 'triangle', duration: 0.18, stepMs: 60, gain: 0.3, pitchEnd: 0.98 },
@@ -54,6 +58,7 @@ export class GameAudio {
   private masterGain: GainNode | null = null;
   private voices: Set<OscillatorNode> = new Set();
   private soundGeneration = 0;
+  private lastHoverAt = 0;
   private gestureHandler: (event: Event) => void;
 
   constructor() {
@@ -99,6 +104,16 @@ export class GameAudio {
     if (!this.enabled || typeof document === 'undefined' || document.hidden) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
+
+    if (cue === 'hover') {
+      // Never auto-resume AudioContext on hover, and throttle rapid tile sweeps (90ms)
+      if (ctx.state !== 'running') return;
+      if (ctx.currentTime - this.lastHoverAt < 0.09) return;
+      if (this.voices.size >= MAX_VOICES) return;
+      this.lastHoverAt = ctx.currentTime;
+      this.playNow(ctx, this.masterGain, cue);
+      return;
+    }
 
     const generation = this.soundGeneration;
     if (ctx.state === 'suspended') {

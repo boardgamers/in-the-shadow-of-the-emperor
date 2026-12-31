@@ -24,6 +24,7 @@ import {
 import electorateOutlinesJson from './electorate-outlines.json';
 import { t } from './i18n.js';
 import type { MessageKey } from './locales/en.js';
+import type { SoundCue } from './audio.js';
 import type { BoardStateDiff } from './recap.js';
 import { BOARD_HEIGHT, BOARD_WIDTH, getRegionById, getSpaceRegion, getThroneRegion, REGIONS } from './regions.js';
 import type { Aristocrat, City, ElectorateId, GameData, Knight, RegionData } from './types.js';
@@ -110,6 +111,7 @@ export class BoardRenderer {
   private onPrivilegeClick?: (electorateId: ElectorateId) => void;
   private contextActionProvider?: (region: RegionData) => BoardContextAction[];
   private onContextActionExecute?: (action: BoardContextAction) => void;
+  private onSoundCue?: (cue: SoundCue) => void;
   private contextMenuRegionId: string | null = null;
   private currentState?: GameData;
   private renderOptions: BoardRenderOptions = {};
@@ -652,6 +654,10 @@ export class BoardRenderer {
     this.updateHighlights();
   }
 
+  public setSoundCallback(cb?: (cue: SoundCue) => void): void {
+    this.onSoundCue = cb;
+  }
+
   public setContextActionHandler(
     provider?: (region: RegionData) => BoardContextAction[],
     onExecute?: (action: BoardContextAction) => void
@@ -1087,7 +1093,10 @@ export class BoardRenderer {
       trigger.style.cursor = 'pointer';
 
       if (privRegion) {
-        trigger.addEventListener('mouseenter', (e) => {
+        trigger.addEventListener('pointerenter', (e) => {
+          if (e.pointerType !== 'touch' && this.isDirectPrivilegeActive(electorateId)) {
+            this.onSoundCue?.('hover');
+          }
           if (!this.pinnedRegionId) this.showTooltip(privRegion, e);
         });
         trigger.addEventListener('mousemove', (e) => {
@@ -1102,6 +1111,7 @@ export class BoardRenderer {
         e.stopPropagation();
         this.pinnedRegionId = null;
         this.hideTooltip();
+        this.onSoundCue?.('select');
         this.onPrivilegeClick(electorateId);
       });
 
@@ -1167,14 +1177,21 @@ export class BoardRenderer {
         polygon.setAttribute('stroke', 'transparent');
       }
 
-      // Mouse events (skipped while a tap-pinned tooltip or context menu is open)
-      polygon.addEventListener('mouseenter', (e) => {
-        if (
+      // Mouse/pointer events (skipped while a tap-pinned tooltip or context menu is open)
+      polygon.addEventListener('pointerenter', (e) => {
+        const isSel = this.selectableSpaces.has(region.id);
+        const isActionable =
+          !isSel &&
           this.selectableSpaces.size === 0 &&
-          this.contextActionProvider &&
-          this.contextActionProvider(region).length > 0
-        ) {
+          Boolean(this.contextActionProvider && this.contextActionProvider(region).length > 0);
+        if (isActionable) {
           polygon.style.cursor = 'pointer';
+          polygon.classList.add('is-actionable-hover');
+          polygon.removeAttribute('fill');
+          polygon.removeAttribute('stroke');
+        }
+        if (e.pointerType !== 'touch' && (isSel || isActionable)) {
+          this.onSoundCue?.('hover');
         }
         if (!this.pinnedRegionId && !this.contextMenuRegionId) this.showTooltip(region, e);
       });
@@ -1182,6 +1199,13 @@ export class BoardRenderer {
         if (!this.pinnedRegionId && !this.contextMenuRegionId) this.moveTooltip(e);
       });
       polygon.addEventListener('mouseleave', () => {
+        if (polygon.classList.contains('is-actionable-hover')) {
+          polygon.classList.remove('is-actionable-hover');
+          if (!this.selectableSpaces.has(region.id) && !polygon.classList.contains('is-context-selected')) {
+            polygon.setAttribute('fill', 'transparent');
+            polygon.setAttribute('stroke', 'transparent');
+          }
+        }
         if (!this.selectableSpaces.has(region.id)) {
           polygon.style.cursor = 'default';
         }
@@ -1192,6 +1216,7 @@ export class BoardRenderer {
         if (this.selectableSpaces.has(region.id) && this.onSpaceClick) {
           this.pinnedRegionId = null;
           this.hideTooltip();
+          this.onSoundCue?.('select');
           const target = this.selectableSpaces.get(region.id)!;
           this.onSpaceClick(target);
           return;
@@ -1200,9 +1225,11 @@ export class BoardRenderer {
           const contextActions = this.contextActionProvider(region);
           if (contextActions.length > 0) {
             e.stopPropagation();
+            polygon.classList.remove('is-actionable-hover');
             if (this.contextMenuRegionId === region.id) {
               this.closeContextMenu();
             } else {
+              this.onSoundCue?.('select');
               this.openContextMenu(region, contextActions, e);
             }
             return;

@@ -491,6 +491,7 @@ export function mountGameUI({
   }
 
   const boardRenderer = new BoardRenderer(boardContainer);
+  boardRenderer.setSoundCallback((cue) => audio.play(cue));
   const headerComp = new HeaderComponent(
     headerEl,
     () => {

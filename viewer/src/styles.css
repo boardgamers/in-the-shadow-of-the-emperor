@@ -874,6 +874,15 @@
   pointer-events: all;
 }
 
+.itsote-app .space-polygon.is-actionable-hover {
+  fill: rgba(250, 204, 21, 0.16);
+  stroke: rgba(253, 224, 71, 0.85);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px rgba(234, 179, 8, 0.55));
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
 .itsote-app .space-polygon.is-context-selected {
   fill: rgba(250, 204, 21, 0.22) !important;
   stroke: #fde047 !important;
