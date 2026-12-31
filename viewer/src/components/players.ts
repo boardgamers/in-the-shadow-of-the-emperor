@@ -1,3 +1,4 @@
+import { basicIncome } from '../../../engine/src/income.js';
 import { thalerCap } from '../../../engine/src/thalers.js';
 import {
   getContrastTextColor,
@@ -52,11 +53,44 @@ export class PlayersComponent {
               const initialColor = getContrastTextColor(hex);
               const badges = getSeatBadges(player.id, ctx.bgs);
 
-              // Controlled electorates
+              // Controlled electorates & expected next-round Phase I income (matches engine/src/phases/income.ts)
               const controlledElectors: string[] = [];
+              let ownCities = 0;
+              let foreignCities = 0;
+              let saxonyBonus = 0;
               for (const [eId, eState] of Object.entries(data.electorates) as [ElectorateId, GameData['electorates'][ElectorateId]][]) {
+                if (eState.isClosed) continue;
+                for (const city of eState.citySpaces) {
+                  if (city && city.player === player.id) ownCities++;
+                }
                 if (eState.elector && eState.elector.player === player.id) {
                   controlledElectors.push(getElectorateShortName(eId));
+                  for (const city of eState.citySpaces) {
+                    if (city && city.player !== player.id && city.player !== 'empire') {
+                      foreignCities++;
+                    }
+                  }
+                  if (eId === 'saxony') saxonyBonus = 2;
+                }
+              }
+
+              const cap = thalerCap(player);
+              const baseIncome = basicIncome(player);
+              const expectedIncome = baseIncome + ownCities + foreignCities + saxonyBonus;
+              const showExpectedIncome = data.round < 5 && data.phase !== 'game_ended' && !player.dropped;
+              const lostToCap = Math.max(0, player.thalers + expectedIncome - cap);
+              let thalersTooltip = t('players.thalersTitle', { cap });
+              if (showExpectedIncome) {
+                const breakdownParts = [t('players.income.basic', { count: baseIncome })];
+                if (ownCities > 0) breakdownParts.push(t('players.income.ownCities', { count: ownCities }));
+                if (foreignCities > 0) breakdownParts.push(t('players.income.foreignCities', { count: foreignCities }));
+                if (saxonyBonus > 0) breakdownParts.push(t('players.income.saxony', { count: saxonyBonus }));
+                thalersTooltip += `\n${t('players.income.summary', {
+                  total: expectedIncome,
+                  breakdown: breakdownParts.join(' + ')
+                })}`;
+                if (lostToCap > 0) {
+                  thalersTooltip += `\n${t('players.income.capWarning', { cap, lost: lostToCap })}`;
                 }
               }
 
@@ -128,9 +162,14 @@ export class PlayersComponent {
 
                   <!-- Resources -->
                   <div class="player-stats-row">
-                    <div class="stat-box thalers-stat" title="${escapeHtml(t('players.thalersTitle', { cap: thalerCap(player) }))}">
+                    <div class="stat-box thalers-stat" title="${escapeHtml(thalersTooltip)}">
                       <span class="stat-icon" aria-hidden="true">💰</span>
                       <span class="stat-val">$${player.thalers}</span>
+                      ${
+                        showExpectedIncome
+                          ? `<span class="stat-income${lostToCap > 0 ? ' is-capped' : ''}">+${expectedIncome}</span>`
+                          : ''
+                      }
                     </div>
 
                     <div class="stat-box vp-stat" title="${escapeHtml(t('players.vpTitle'))}">

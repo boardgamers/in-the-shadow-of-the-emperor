@@ -36,9 +36,9 @@ export const TUTORIAL_SECTIONS: TutorialSectionMeta[] = [
 export const TUTORIAL_CHAPTERS: TutorialChapterMeta[] = [
   {
     id: 'actions-and-power',
-    version: 1,
+    version: 2,
     title: 'Actions & Power Points',
-    description: 'Deploy a knight, build a city, and win your first Elector seat in Phase V.',
+    description: 'Deploy a knight, build a city, win an Elector seat, and break a Phase V tie as Emperor.',
     section: 'basics'
   },
   {

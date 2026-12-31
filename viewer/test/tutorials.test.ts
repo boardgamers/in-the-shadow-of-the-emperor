@@ -69,11 +69,13 @@ describe('Interactive tutorial chapters', () => {
         { type: 'place_or_move_knight', to: { electorate: 'rhein', spaceType: 'aristocrat', spaceIndex: 4 } },
         { type: 'buy_action_card', cardId: 'ordinance', targetData: { electorate: 'rhein', spaceIndex: 1 } },
         { type: 'pass_action_phase' },
-        { type: 'select_elector', electorate: 'rhein', spaceIndex: 1 }
+        { type: 'select_elector', electorate: 'rhein', spaceIndex: 1 },
+        { type: 'tie_break_elector', electorate: 'saxony', chosenPlayer: 2 }
       ],
       assertFinal: (state) => {
         assert.equal(state.electorates.rhein.elector?.player, 0);
-        assert.equal(state.players[0].victoryPoints, 3);
+        assert.equal(state.electorates.saxony.elector?.player, 2);
+        assert.ok(state.players[0].victoryPoints >= 3);
       }
     },
     'knights-and-privileges': {

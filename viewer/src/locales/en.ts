@@ -267,6 +267,12 @@ export const EN_MESSAGES = {
   'players.passed': 'PASSED',
   'players.dropped': 'DROPPED',
   'players.thalersTitle': 'Thalers (0 to {cap})',
+  'players.income.summary': 'Next round income: +{total} ({breakdown})',
+  'players.income.basic': '{count} basic',
+  'players.income.ownCities': '{count} own cities',
+  'players.income.foreignCities': '{count} foreign city tax',
+  'players.income.saxony': '{count} Saxony',
+  'players.income.capWarning': 'Capped at {cap} ({lost} would be lost if unspent)',
   'players.vpTitle': 'Victory Points',
   'players.supplyTitle': 'Supply: Barons, Knights, Cities remaining',
   'players.baronsSupply': 'Barons in supply',
@@ -490,7 +496,7 @@ export const EN_MESSAGES = {
 
   // Tutorial Chapter 1: Actions & Power Points
   'tutorial.ch1.s1.title': 'The Seven Electorates',
-  'tutorial.ch1.s1.text': 'Over 5 rounds, dynasties compete for Victory Points (VP). Each of the 7 Electorates scores Power Points (PP) in Phase V: Barons, Knights, and Cities are worth 1 PP; married Couples are worth 2 PP. Spiritual Archdioceses (Trier, Köln, Mainz) only accept unmarried Barons as Elector, while Secular territories accept Barons or Couples.',
+  'tutorial.ch1.s1.text': 'Over 5 rounds, dynasties compete for Victory Points (VP). Each of the 7 Electorates scores Power Points (PP) in Phase V: Barons, Knights, and Cities are worth 1 PP; married Couples are worth 2 PP. The highest PP wins the Elector seat (the Emperor breaks ties!). Spiritual Archdioceses (Trier, Köln, Mainz) only accept unmarried Barons as Elector, while Secular territories accept Barons or Couples.',
   'tutorial.ch1.s2.title': 'Deploy a Knight in Rhein',
   'tutorial.ch1.s2.text': 'In Rhein, Otto leads 4 PP to your 3 PP (his Couple = 2, Knight = 1, and City above = 1, vs. your Couple = 2 and Baron = 1). Click Knight → Add ($1) in the Action Cards Market, then click the empty aristocrat space in Rhein to tie him at 4 PP.',
   'tutorial.ch1.s2.hint': 'Find the Knight card in the Action Cards Market, click Add ($1), and click the glowing empty aristocrat space in Rhein (bottom-left secular territory).',
@@ -507,8 +513,12 @@ export const EN_MESSAGES = {
   'tutorial.ch1.s5.text': 'You won Rhein with 5 PP and have two eligible nobles there! Click one of your highlighted nobles in Rhein to seat them as Elector and score +2 VP. Tip: younger nobles survive more rounds before dying at age 45.',
   'tutorial.ch1.s5.hint': 'Click your 15-year-old Baron (or your 35-year-old Couple) highlighted in Rhein on the board.',
   'tutorial.ch1.s5.err': 'Select one of your highlighted nobles in Rhein to claim the Elector seat.',
+  'tutorial.ch1.s6.title': 'Break a Tie as Emperor',
+  'tutorial.ch1.s6.text': 'In Saxony, Otto and Clara are tied at 2 PP each! Whenever players tie for the most Power Points in Phase V, the Emperor chooses who wins the Elector seat (+2 VP). Since you are the Emperor, appoint either Otto or Clara in the decision panel.',
+  'tutorial.ch1.s6.hint': 'Click Appoint Elector for either Otto or Clara in the Imperial Decision: Tie-Break panel on the right.',
+  'tutorial.ch1.s6.err': 'Choose either Otto or Clara to break the Phase V tie in Saxony.',
   'tutorial.ch1.done.title': 'Elector of Rhein!',
-  'tutorial.ch1.done.text': 'You built a city (+1 VP) and claimed the Rhein Elector seat (+2 VP). Remember: winning a new Elector seat scores +2 VP (plus +1 bonus VP in Mainz), while keeping a seat you already hold scores 0 VP.',
+  'tutorial.ch1.done.text': 'You built a city (+1 VP), claimed the Rhein Elector seat (+2 VP), and broke a Phase V tie as Emperor! Remember: winning a new Elector seat scores +2 VP (plus +1 bonus VP in Mainz), while keeping a seat you already hold scores 0 VP.',
 
   // Tutorial Chapter 2: Knights, Castles & Privileges
   'tutorial.ch2.s1.title': 'Electorate Privileges',

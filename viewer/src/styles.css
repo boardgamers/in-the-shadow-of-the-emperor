@@ -1446,6 +1446,28 @@ body {
   color: var(--thaler-color);
 }
 
+.itsote-app .thalers-stat {
+  cursor: help;
+}
+
+.itsote-app .stat-income {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--vp-color);
+  background: color-mix(in srgb, var(--vp-color) 14%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--vp-color) 55%, transparent);
+  border-radius: 999px;
+  padding: 0 5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.itsote-app .stat-income.is-capped {
+  color: var(--thaler-color);
+  background: color-mix(in srgb, var(--gold-primary) 18%, transparent);
+  border-color: var(--border-gold);
+}
+
 .itsote-app .vp-stat .stat-val {
   color: var(--vp-color);
 }

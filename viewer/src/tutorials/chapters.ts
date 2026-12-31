@@ -224,15 +224,15 @@ function createActionsAndPowerChapter(): TutorialOptions<GameData, Move> {
 
   const initialState = () =>
     createPreparedState({
-      seed: 'itsote-tutorial-actions-and-power-v1',
+      seed: 'itsote-tutorial-actions-and-power-v2',
       round: 1,
       phase: 'phase_4_actions',
-      emperorPlayer: 1,
+      emperorPlayer: 0,
       activePlayerIndex: 0,
       thalers: [7, 7, 7],
       vp: [0, 0, 0],
       setup: (s) => {
-        s.emperorNoble = noble(1, 'baron', 45, 'emp');
+        s.emperorNoble = noble(0, 'baron', 35, 'emp');
 
         // Rhein (Secular): You have 3 PP (Couple 2 + Baron 1) vs Otto's 4 PP (Couple 2 + Knight 1 + City 1).
         // Adding a Knight (+1 PP -> 4 vs 4) and an Ordinance City (+1 PP -> 5 vs 4) wins Rhein cleanly!
@@ -242,13 +242,17 @@ function createActionsAndPowerChapter(): TutorialOptions<GameData, Move> {
         s.electorates.rhein.aristocratSpaces[3] = knight(1, 'rh-ok');
         s.electorates.rhein.citySpaces[0] = city(1, 'rh-oc');
 
-        // Other electorates have clear incumbents so Phase V only prompts you for Rhein.
+        // Saxony (Secular): Otto (Couple = 2 PP) and Clara (Couple = 2 PP) are tied!
+        // Because You are Emperor, Phase V lets you break the tie right after Rhein resolves.
+        s.electorates.saxony.aristocratSpaces[0] = noble(1, 'couple', 25, 'sa-o');
+        s.electorates.saxony.aristocratSpaces[1] = noble(2, 'couple', 25, 'sa-c');
+
+        // Other electorates have clear incumbents so Phase V only prompts you for Rhein and Saxony.
         s.electorates.trier.elector = noble(2, 'baron', 25, 'tr-e');
         s.electorates.trier.aristocratSpaces[0] = noble(2, 'baron', 35, 'tr-b');
 
         s.electorates.koln.elector = noble(1, 'baron', 35, 'ko-e');
         s.electorates.mainz.elector = noble(2, 'baron', 35, 'ma-e');
-        s.electorates.saxony.elector = noble(1, 'couple', 25, 'sa-e');
 
         s.electorates.brandenburg.elector = noble(0, 'baron', 25, 'br-e');
         s.electorates.brandenburg.aristocratSpaces[0] = knight(0, 'br-k');
@@ -354,7 +358,24 @@ function createActionsAndPowerChapter(): TutorialOptions<GameData, Move> {
           }
           return undefined;
         },
-        complete: (state) => state.electorates.rhein.elector?.player === 0
+        complete: (state) =>
+          state.electorates.rhein.elector?.player === 0 &&
+          state.pendingDecision?.type === 'tie_break' &&
+          state.pendingDecision.data?.electorate === 'saxony'
+      },
+      {
+        id: 'break-tie',
+        title: t('tutorial.ch1.s6.title'),
+        text: t('tutorial.ch1.s6.text'),
+        hint: t('tutorial.ch1.s6.hint'),
+        target: 'actions',
+        validateMove: (_state, m) => {
+          if (m.type !== 'tie_break_elector' || m.electorate !== 'saxony') {
+            return t('tutorial.ch1.s6.err');
+          }
+          return undefined;
+        },
+        complete: (state) => state.electorates.saxony.elector !== null
       }
     ],
     completion: {
