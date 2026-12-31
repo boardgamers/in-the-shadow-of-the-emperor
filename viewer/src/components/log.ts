@@ -52,6 +52,9 @@ export class LogComponent {
   }
 
   public render(data: GameData, ctx: ViewerRenderContext): void {
+    const prevLogEl = this.container.querySelector<HTMLElement>('.log-content');
+    const prevScrollTop = prevLogEl?.scrollTop ?? 0;
+    const prevScrollHeight = prevLogEl?.scrollHeight ?? 0;
     const logs = data.log || [];
     const reversedLogs = [...logs].reverse();
     const locale = getLocale();
@@ -105,6 +108,12 @@ export class LogComponent {
         </div>
       </div>
     `;
+
+    const nextLogEl = this.container.querySelector<HTMLElement>('.log-content');
+    if (nextLogEl && !this.isCollapsed && prevScrollTop > 0) {
+      const heightDelta = nextLogEl.scrollHeight - prevScrollHeight;
+      nextLogEl.scrollTop = Math.max(0, prevScrollTop + Math.max(0, heightDelta));
+    }
 
     this.container.querySelector('#btn-toggle-log')?.addEventListener('click', () => {
       this.isCollapsed = !this.isCollapsed;

@@ -59,7 +59,9 @@ export class ActionsComponent {
   }
 
   public render(data: GameData, ctx: ViewerRenderContext): void {
-    const marketScrollTop = this.container.querySelector('.cards-market-grid')?.scrollTop ?? 0;
+    const prevGrid = this.container.querySelector<HTMLElement>('.cards-market-grid');
+    const marketScrollTop = prevGrid?.scrollTop ?? 0;
+    const marketScrollLeft = prevGrid?.scrollLeft ?? 0;
     this.container.classList.toggle('tutorial-readonly', ctx.tutorialReadOnly === true);
     (this.container as HTMLElement & { inert: boolean }).inert = ctx.tutorialReadOnly === true;
     const decision = data.pendingDecision;
@@ -300,6 +302,7 @@ export class ActionsComponent {
     const market = this.container.querySelector<HTMLElement>('.cards-market')!;
     const grid = market.querySelector<HTMLElement>('.cards-market-grid')!;
     grid.scrollTop = marketScrollTop;
+    grid.scrollLeft = marketScrollLeft;
     const toggle = market.querySelector<HTMLButtonElement>('.cards-market-toggle')!;
     toggle.addEventListener('click', () => {
       this.marketExpanded = !this.marketExpanded;

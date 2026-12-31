@@ -146,6 +146,7 @@ export function mountGameUI({
   // State & Component Instances
   let currentState: GameData | undefined;
   let liveState: GameData | undefined;
+  let liveStateJson: string | undefined;
   let agingAnimationId = 0;
   let currentSeat: number | undefined;
   let pendingBoardTargetCallback: BoardTargetCallback | null = null;
@@ -701,9 +702,19 @@ export function mountGameUI({
     tutorialSlot,
 
     onState(state: GameData) {
+      const nextJson = JSON.stringify(state);
+      const hadUndoPending = undoPending;
       undoPending = false;
+      if (!replayActive && liveStateJson === nextJson) {
+        if (hadUndoPending && currentState) {
+          headerComp.render(currentState, buildRenderContext());
+        }
+        return;
+      }
+
       const previousState = liveState;
       liveState = structuredClone(state);
+      liveStateJson = nextJson;
 
       if (replayActive) {
         const end = logLength(liveState);
@@ -782,13 +793,18 @@ export function mountGameUI({
     },
 
     onPlayer({ index }) {
+      if (index === currentSeat) return;
       currentSeat = index;
       renderAll();
     },
 
     onAvatars(urls) {
-      avatars = Array.isArray(urls) ? [...urls] : [];
-      renderAll();
+      const nextAvatars = Array.isArray(urls) ? [...urls] : [];
+      if (JSON.stringify(nextAvatars) === JSON.stringify(avatars)) return;
+      avatars = nextAvatars;
+      if (currentState) {
+        playersComp.render(currentState, buildRenderContext());
+      }
     },
 
     onTheme({ dark }) {
@@ -797,38 +813,63 @@ export function mountGameUI({
 
     onPreferences(preferences) {
       const prefs = preferences as Record<string, unknown>;
+      let changed = false;
+
       if (typeof prefs.locale === 'string') {
+        const beforeLang = appEl.lang;
         setLocale(prefs.locale, () => {
           applyLocaleAttributes(appEl);
           renderAll();
         });
         applyLocaleAttributes(appEl);
+        if (appEl.lang !== beforeLang) changed = true;
       }
 
       if ('colorBlind' in prefs) {
-        colorBlind = prefs.colorBlind === true;
-        appEl.dataset.colorBlind = colorBlind ? 'true' : 'false';
+        const nextColorBlind = prefs.colorBlind === true;
+        if (nextColorBlind !== colorBlind) {
+          colorBlind = nextColorBlind;
+          appEl.dataset.colorBlind = colorBlind ? 'true' : 'false';
+          changed = true;
+        }
       }
 
       if ('bgs' in prefs) {
-        bgsAppearance = preferences.bgs;
+        if (JSON.stringify(preferences.bgs) !== JSON.stringify(bgsAppearance)) {
+          bgsAppearance = preferences.bgs;
+          changed = true;
+        }
       }
 
       if ('preferredPlayerColors' in prefs) {
-        preferredPlayerColors = Array.isArray(prefs.preferredPlayerColors)
+        const nextPreferred = Array.isArray(prefs.preferredPlayerColors)
           ? (prefs.preferredPlayerColors as (string | null)[])
           : undefined;
+        if (JSON.stringify(nextPreferred) !== JSON.stringify(preferredPlayerColors)) {
+          preferredPlayerColors = nextPreferred;
+          changed = true;
+        }
       }
 
       if ('platformChat' in prefs) {
-        platformChat = prefs.platformChat === true;
+        const nextChat = prefs.platformChat === true;
+        if (nextChat !== platformChat) {
+          platformChat = nextChat;
+          changed = true;
+        }
       }
 
       if ('analysis' in prefs) {
-        analysisMode = prefs.analysis === true;
+        const nextAnalysis = prefs.analysis === true;
+        if (nextAnalysis !== analysisMode) {
+          analysisMode = nextAnalysis;
+          changed = true;
+        }
       }
 
-      renderAll();
+      if (changed) {
+        renderAll();
+      }
     },
 
     onReplayStart() {
