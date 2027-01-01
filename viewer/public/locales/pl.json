@@ -8,6 +8,7 @@
   "header.waiting": "Oczekiwanie...",
   "header.chat": "Czat",
   "header.openChatLabel": "Otwórz czat gry",
+  "header.unreadChatMessages": "Nieprzeczytane wiadomości na czacie: {count}",
   "header.undo": "Cofnij",
   "header.undoTimed": "Cofnij ({seconds}s)",
   "header.undoLabel": "Cofnij swój ostatni ruch",

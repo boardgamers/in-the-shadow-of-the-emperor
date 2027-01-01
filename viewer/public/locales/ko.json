@@ -8,6 +8,7 @@
   "header.waiting": "대기 중...",
   "header.chat": "채팅",
   "header.openChatLabel": "게임 채팅 열기",
+  "header.unreadChatMessages": "읽지 않은 채팅 메시지: {count}",
   "header.undo": "되돌리기",
   "header.undoTimed": "되돌리기 ({seconds}초)",
   "header.undoLabel": "마지막 수 되돌리기",

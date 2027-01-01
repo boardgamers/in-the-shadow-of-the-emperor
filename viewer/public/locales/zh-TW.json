@@ -8,6 +8,7 @@
   "header.waiting": "等待中...",
   "header.chat": "聊天",
   "header.openChatLabel": "開啟遊戲聊天",
+  "header.unreadChatMessages": "未讀聊天訊息：{count}",
   "header.undo": "復原",
   "header.undoTimed": "復原 ({seconds}秒)",
   "header.undoLabel": "復原你的上一步操作",

@@ -8,6 +8,7 @@
   "header.waiting": "Warten...",
   "header.chat": "Chat",
   "header.openChatLabel": "Spielchat öffnen",
+  "header.unreadChatMessages": "Ungelesene Chatnachrichten: {count}",
   "header.undo": "Rückgängig",
   "header.undoTimed": "Rückgängig ({seconds}s)",
   "header.undoLabel": "Letzten Zug rückgängig machen",

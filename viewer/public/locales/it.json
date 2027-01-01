@@ -8,6 +8,7 @@
   "header.waiting": "In attesa...",
   "header.chat": "Chat",
   "header.openChatLabel": "Apri chat di gioco",
+  "header.unreadChatMessages": "Messaggi di chat non letti: {count}",
   "header.undo": "Annulla",
   "header.undoTimed": "Annulla ({seconds}s)",
   "header.undoLabel": "Annulla la tua ultima mossa",

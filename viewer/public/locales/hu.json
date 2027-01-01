@@ -8,6 +8,7 @@
   "header.waiting": "Várakozás...",
   "header.chat": "Csevegés",
   "header.openChatLabel": "Játékcsevegés megnyitása",
+  "header.unreadChatMessages": "Olvasatlan csevegőüzenetek: {count}",
   "header.undo": "Visszavonás",
   "header.undoTimed": "Visszavonás ({seconds}mp)",
   "header.undoLabel": "Utolsó lépés visszavonása",

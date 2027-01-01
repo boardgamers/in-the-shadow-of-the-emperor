@@ -8,6 +8,7 @@
   "header.waiting": "Wachten...",
   "header.chat": "Chat",
   "header.openChatLabel": "Spelchat openen",
+  "header.unreadChatMessages": "Ongelezen chatberichten: {count}",
   "header.undo": "Ongedaan maken",
   "header.undoTimed": "Ongedaan ({seconds}s)",
   "header.undoLabel": "Laatste zet ongedaan maken",

@@ -8,6 +8,7 @@
   "header.waiting": "Se așteaptă...",
   "header.chat": "Chat",
   "header.openChatLabel": "Deschide chatul jocului",
+  "header.unreadChatMessages": "Mesaje de chat necitite: {count}",
   "header.undo": "Anulează",
   "header.undoTimed": "Anulează ({seconds}s)",
   "header.undoLabel": "Anulează ultima ta mutare",

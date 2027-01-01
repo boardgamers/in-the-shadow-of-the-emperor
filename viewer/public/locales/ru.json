@@ -8,6 +8,7 @@
   "header.waiting": "Ожидание...",
   "header.chat": "Чат",
   "header.openChatLabel": "Открыть игровой чат",
+  "header.unreadChatMessages": "Непрочитанные сообщения в чате: {count}",
   "header.undo": "Отменить",
   "header.undoTimed": "Отменить ({seconds}с)",
   "header.undoLabel": "Отменить последний ход",

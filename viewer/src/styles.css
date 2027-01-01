@@ -516,6 +516,23 @@ body {
   background-color: var(--chat-btn-hover);
 }
 
+.itsote-app .chat-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 .itsote-app .btn-undo {
   display: inline-flex;
   align-items: center;

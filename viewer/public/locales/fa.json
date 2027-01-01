@@ -8,6 +8,7 @@
   "header.waiting": "در انتظار...",
   "header.chat": "گفتگو",
   "header.openChatLabel": "باز کردن گفتگوی بازی",
+  "header.unreadChatMessages": "پیام‌های خوانده‌نشدهٔ گفتگو: {count}",
   "header.undo": "واگرد",
   "header.undoTimed": "واگرد ({seconds}ث)",
   "header.undoLabel": "واگرد آخرین حرکت شما",

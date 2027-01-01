@@ -17,6 +17,7 @@ export interface ViewerRenderContext {
   avatars: string[];
   bgs?: PlayerAppearance;
   platformChat: boolean;
+  chatUnreadCount?: number;
   analysis: boolean;
   replayActive: boolean;
   replayIndex: number;

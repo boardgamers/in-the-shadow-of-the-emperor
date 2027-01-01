@@ -8,6 +8,7 @@
   "header.waiting": "प्रतीक्षा...",
   "header.chat": "चैट",
   "header.openChatLabel": "गेम चैट खोलें",
+  "header.unreadChatMessages": "अपठित चैट संदेश: {count}",
   "header.undo": "पूर्ववत करें",
   "header.undoTimed": "पूर्ववत ({seconds}से)",
   "header.undoLabel": "अपनी पिछली चाल पूर्ववत करें",

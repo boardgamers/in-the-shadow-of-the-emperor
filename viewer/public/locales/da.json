@@ -8,6 +8,7 @@
   "header.waiting": "Venter...",
   "header.chat": "Chat",
   "header.openChatLabel": "Åbn spilchat",
+  "header.unreadChatMessages": "Ulæste chatbeskeder: {count}",
   "header.undo": "Fortryd",
   "header.undoTimed": "Fortryd ({seconds}s)",
   "header.undoLabel": "Fortryd dit sidste træk",

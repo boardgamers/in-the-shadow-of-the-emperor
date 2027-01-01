@@ -8,6 +8,7 @@
   "header.waiting": "Αναμονή...",
   "header.chat": "Συνομιλία",
   "header.openChatLabel": "Άνοιγμα συνομιλίας παιχνιδιού",
+  "header.unreadChatMessages": "Μη αναγνωσμένα μηνύματα συνομιλίας: {count}",
   "header.undo": "Αναίρεση",
   "header.undoTimed": "Αναίρεση ({seconds}δ)",
   "header.undoLabel": "Αναίρεση της τελευταίας σου κίνησης",

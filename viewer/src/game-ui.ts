@@ -55,6 +55,7 @@ export interface GameUIHandle {
   onPlayer: (payload: { index?: number }) => void;
   onAvatars: (urls: string[]) => void;
   onTheme: (payload: { dark: boolean }) => void;
+  onChatUnread: (count: number) => void;
   onPreferences: (preferences: Record<string, unknown> & { bgs?: PlayerAppearance }) => void;
   onReplayStart: () => void;
   onReplayTo: (index: number) => void;
@@ -168,6 +169,7 @@ export function mountGameUI({
   let bgsAppearance: PlayerAppearance | undefined;
   let preferredPlayerColors: (string | null)[] | undefined;
   let platformChat = false;
+  let chatUnreadCount = 0;
   let analysisMode = tutorialMode;
   let soundEnabled = true;
   let replayActive = false;
@@ -449,6 +451,7 @@ export function mountGameUI({
       avatars,
       bgs: resolveEffectiveBgsAppearance(currentState, bgsAppearance, preferredPlayerColors, currentSeat),
       platformChat,
+      chatUnreadCount,
       analysis: analysisMode,
       replayActive,
       replayIndex,
@@ -1020,6 +1023,18 @@ export function mountGameUI({
 
     onTheme({ dark }) {
       appEl.dataset.theme = dark ? 'dark' : 'light';
+    },
+
+    onChatUnread(count) {
+      const next = Number.isSafeInteger(count) && count > 0 ? count : 0;
+      if (next === chatUnreadCount) return;
+      chatUnreadCount = next;
+      // Chat updates must not reset board targeting or open game dialogs.
+      if (currentState) {
+        const chatFocused = document.activeElement === appEl.querySelector('#btn-open-chat');
+        headerComp.render(currentState, buildRenderContext());
+        if (chatFocused) appEl.querySelector<HTMLButtonElement>('#btn-open-chat')?.focus({ preventScroll: true });
+      }
     },
 
     onPreferences(preferences) {

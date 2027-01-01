@@ -8,6 +8,7 @@
   "header.waiting": "Menunggu...",
   "header.chat": "Sembang",
   "header.openChatLabel": "Buka sembang permainan",
+  "header.unreadChatMessages": "Mesej sembang belum dibaca: {count}",
   "header.undo": "Buat asal",
   "header.undoTimed": "Buat asal ({seconds}s)",
   "header.undoLabel": "Buat asal langkah terakhir anda",

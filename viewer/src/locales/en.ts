@@ -9,6 +9,7 @@ export const EN_MESSAGES = {
   'header.waiting': 'Waiting...',
   'header.chat': 'Chat',
   'header.openChatLabel': 'Open game chat',
+  'header.unreadChatMessages': 'Unread chat messages: {count}',
   'header.undo': 'Undo',
   'header.undoTimed': 'Undo ({seconds}s)',
   'header.undoLabel': 'Undo your last move',

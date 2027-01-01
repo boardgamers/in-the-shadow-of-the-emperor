@@ -8,6 +8,7 @@
   "header.waiting": "Đang chờ...",
   "header.chat": "Trò chuyện",
   "header.openChatLabel": "Mở trò chuyện ván chơi",
+  "header.unreadChatMessages": "Tin nhắn trò chuyện chưa đọc: {count}",
   "header.undo": "Hoàn tác",
   "header.undoTimed": "Hoàn tác ({seconds}s)",
   "header.undoLabel": "Hoàn tác nước đi vừa rồi",

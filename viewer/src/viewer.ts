@@ -1,5 +1,6 @@
 import './asset-url.js';
 import { registerViewer } from '@boardgamers/protocol/viewer';
+import { ChatController } from '@boardgamers/protocol/chat';
 import { getValidTargetsForMode } from '../../engine/src/targets.js';
 import { mountGameUI } from './game-ui.js';
 import { mountTutorial } from './tutorials/mount.js';
@@ -27,7 +28,14 @@ export const viewer = registerViewer<GameData, Move>(
       tutorialMode: false
     });
 
+    // Receive the host's total unread count (including team chat). Keep this
+    // controller closed: only the visible platform dialog may mark messages read.
+    const chat = new ChatController();
+    chat.setOpen(false);
+    const unsubscribeChat = chat.subscribe(({ unread }) => ui.onChatUnread(unread));
+
     return {
+      chat,
       onState: ui.onState,
       onPlayer: ui.onPlayer,
       onAvatars: ui.onAvatars,
@@ -39,7 +47,10 @@ export const viewer = registerViewer<GameData, Move>(
       onMoveResult: ui.onMoveResult,
       onUndoAvailable: ui.onUndoAvailable,
       onUndoState: ui.onUndoState,
-      destroy: ui.destroy
+      destroy() {
+        unsubscribeChat();
+        ui.destroy();
+      }
     };
   },
   {

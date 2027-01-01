@@ -8,6 +8,7 @@
   "header.waiting": "Aguardando...",
   "header.chat": "Chat",
   "header.openChatLabel": "Abrir chat da partida",
+  "header.unreadChatMessages": "Mensagens de chat não lidas: {count}",
   "header.undo": "Desfazer",
   "header.undoTimed": "Desfazer ({seconds}s)",
   "header.undoLabel": "Desfazer sua última jogada",

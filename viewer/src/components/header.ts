@@ -42,6 +42,9 @@ export class HeaderComponent {
     const turnHex = currentP ? getPlayerHex(data, currentP.id, ctx.bgs) : '#94a3b8';
     const isCurrentPlayer = !ctx.replayActive && ctx.activeSeat !== undefined && activePlayerIds.includes(ctx.activeSeat);
     const showChat = ctx.platformChat === true && ctx.analysis !== true;
+    const chatUnread = ctx.chatUnreadCount ?? 0;
+    const chatLabel = t('header.openChatLabel') + (chatUnread > 0
+      ? ` — ${t('header.unreadChatMessages', { count: chatUnread })}` : '');
     const showUndo = ctx.undoAvailable === true && !ctx.replayActive && !ctx.analysis && !ctx.recapActive;
     const showRecap = ctx.recapAvailable === true && !ctx.replayActive && !ctx.analysis;
     const recapUnread = ctx.recapUnreadCount ?? 0;
@@ -112,9 +115,10 @@ export class HeaderComponent {
 
           ${
             showChat
-              ? `<button type="button" id="btn-open-chat" class="btn btn-chat" aria-label="${escapeHtml(t('header.openChatLabel'))}" title="${escapeHtml(t('header.openChatLabel'))}">
+              ? `<button type="button" id="btn-open-chat" class="btn btn-chat" aria-label="${escapeHtml(chatLabel)}" title="${escapeHtml(chatLabel)}">
                   <span aria-hidden="true">💬</span>
                   <span>${escapeHtml(t('header.chat'))}</span>
+                  ${chatUnread > 0 ? `<span class="chat-unread-badge" aria-hidden="true">${chatUnread > 99 ? '99+' : chatUnread}</span>` : ''}
                 </button>`
               : ''
           }
