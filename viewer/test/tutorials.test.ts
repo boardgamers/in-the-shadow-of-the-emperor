@@ -291,6 +291,25 @@ describe('Play-by-play recap and board diffing', () => {
     assert.equal(summary.sound, 'knight');
     assert.ok(summary.lines.length > 0);
   });
+
+  it('screams only when the Doctor kills a noble', () => {
+    const soundFor = (age: 35 | 45) => {
+      const before = init(3, [], {}, 'doctor-scream-seed');
+      const actor = currentPlayer(before) as number;
+      const victim = (actor + 1) % 3;
+      before.phase = 'phase_4_actions';
+      before.players[actor].thalers = 20;
+      before.electorates.trier.aristocratSpaces[2] = { id: 'victim', player: victim, age, side: 'baron' } as never;
+      const after = applyEngineMove(structuredClone(before), {
+        type: 'buy_action_card',
+        cardId: 'doctor',
+        targetData: { electorate: 'trier', spaceIndex: 2 }
+      }, actor);
+      return describeLiveTransition(before, after)?.sound;
+    };
+    assert.equal(soundFor(45), 'scream');
+    assert.notEqual(soundFor(35), 'scream');
+  });
 });
 
 describe('Locale catalog parity', () => {

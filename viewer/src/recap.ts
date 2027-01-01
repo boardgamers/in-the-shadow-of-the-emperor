@@ -264,7 +264,13 @@ export function emptyDiff(): BoardStateDiff {
   };
 }
 
+/** Whether these logs include a noble killed by the Doctor (card, Köln privilege or Trier replay). */
+function hasDoctorKill(logs: GameLogItem[]): boolean {
+  return logs.some((l) => /used Doctor\b.*already 45 and died/.test(l.message));
+}
+
 export function inferSoundCue(logs: GameLogItem[], diff: BoardStateDiff, phase: GamePhase): SoundCue {
+  if (hasDoctorKill(logs)) return 'scream';
   const joined = logs.map((l) => l.message.toLowerCase()).join(' ');
   if (phase === 'phase_6_elect_emperor') {
     if (joined.includes('wins the election') || joined.includes('keeps the throne') || joined.includes('remained emperor')) {
@@ -273,7 +279,7 @@ export function inferSoundCue(logs: GameLogItem[], diff: BoardStateDiff, phase: 
     if (joined.includes('secret ballot')) return 'vote';
     return 'election';
   }
-  if (phase === 'phase_2_aging' || joined.includes('died of old age') || joined.includes('was already 45 and died')) {
+  if (phase === 'phase_2_aging' || joined.includes('died of old age')) {
     return 'aging';
   }
   if (phase === 'phase_5_new_electors' || joined.includes('becomes elector') || joined.includes('elector seat')) {
@@ -361,7 +367,8 @@ export function describeLiveTransition(before: GameData, after: GameData): LiveT
     title: getPhaseTitle(primaryPhase).title,
     lines,
     diff,
-    sound: inferSoundCue(relevantLogs, diff, primaryPhase)
+    // A Doctor kill may also end the round, making a later phase the primary one
+    sound: hasDoctorKill(newLogs) ? 'scream' : inferSoundCue(relevantLogs, diff, primaryPhase)
   };
 }
 

@@ -1,9 +1,12 @@
 /**
- * Zero-asset Web Audio API synthesizer for In the Shadow of the Emperor.
+ * Web Audio API synthesizer for In the Shadow of the Emperor, plus one recorded
+ * sample (`scream.ogg`, CC0) for a noble killed by the Doctor.
  *
  * Honors BGS global `preferences.sound`, unlocks lazily on trusted user gestures,
  * silences when the tab is hidden or muted, and caps simultaneous voices.
  */
+
+import { resolveViewerAssetUrl } from './asset-url.js';
 
 export type SoundCue =
   | 'hover'
@@ -15,6 +18,7 @@ export type SoundCue =
   | 'marriage'
   | 'aging'
   | 'heal'
+  | 'scream'
   | 'elector'
   | 'election'
   | 'vote'
@@ -31,7 +35,7 @@ interface CueRecipe {
   pitchEnd?: number;
 }
 
-const RECIPES: Record<SoundCue, CueRecipe> = {
+const RECIPES: Record<Exclude<SoundCue, 'scream'>, CueRecipe> = {
   hover: { notes: [640], waveform: 'sine', duration: 0.05, stepMs: 0, gain: 0.08, pitchEnd: 0.97 },
   select: { notes: [520, 620], waveform: 'sine', duration: 0.075, stepMs: 30, gain: 0.15, pitchEnd: 0.98 },
   place: { notes: [330, 440], waveform: 'triangle', duration: 0.14, stepMs: 55, gain: 0.28, pitchEnd: 0.96 },
@@ -51,12 +55,14 @@ const RECIPES: Record<SoundCue, CueRecipe> = {
 
 const MASTER_GAIN = 0.36;
 const MAX_VOICES = 12;
+const SCREAM_GAIN = 0.8;
 
 export class GameAudio {
   private enabled = false;
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private voices: Set<OscillatorNode> = new Set();
+  private voices: Set<AudioScheduledSourceNode> = new Set();
+  private screamBuffer: Promise<AudioBuffer | null> | null = null;
   private soundGeneration = 0;
   private lastHoverAt = 0;
   private gestureHandler: (event: Event) => void;
@@ -95,6 +101,7 @@ export class GameAudio {
     if (!this.enabled || typeof window === 'undefined') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    void this.loadScream(ctx);
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
     }
@@ -177,13 +184,55 @@ export class GameAudio {
     }
   }
 
+  /** Loads the scream once; resolves to null if it cannot be fetched or decoded. */
+  private loadScream(ctx: AudioContext): Promise<AudioBuffer | null> {
+    this.screamBuffer ??= (async () => {
+      try {
+        const response = await fetch(resolveViewerAssetUrl('scream.ogg'));
+        if (!response.ok) return null;
+        return await ctx.decodeAudioData(await response.arrayBuffer());
+      } catch {
+        return null;
+      }
+    })();
+    return this.screamBuffer;
+  }
+
+  private async playScream(ctx: AudioContext, dest: GainNode): Promise<void> {
+    const generation = this.soundGeneration;
+    const buffer = await this.loadScream(ctx);
+    if (!this.enabled || generation !== this.soundGeneration || document.hidden) return;
+    if (!buffer) {
+      // e.g. browsers without Ogg Vorbis support
+      this.playNow(ctx, dest, 'aging');
+      return;
+    }
+    const source = ctx.createBufferSource();
+    const env = ctx.createGain();
+    source.buffer = buffer;
+    env.gain.setValueAtTime(SCREAM_GAIN, ctx.currentTime);
+    source.connect(env);
+    env.connect(dest);
+    this.voices.add(source);
+    source.onended = () => {
+      this.voices.delete(source);
+      source.disconnect();
+      env.disconnect();
+    };
+    source.start();
+  }
+
   private playNow(ctx: AudioContext, dest: GainNode, cue: SoundCue): void {
+    if (cue === 'scream') {
+      void this.playScream(ctx, dest);
+      return;
+    }
     const recipe = RECIPES[cue];
     if (!recipe) return;
 
     // Trim oldest voices if saturated
     while (this.voices.size + recipe.notes.length > MAX_VOICES) {
-      const oldest = this.voices.values().next().value as OscillatorNode | undefined;
+      const oldest = this.voices.values().next().value as AudioScheduledSourceNode | undefined;
       if (!oldest) break;
       this.voices.delete(oldest);
       try {
