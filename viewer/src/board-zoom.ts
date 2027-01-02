@@ -19,9 +19,11 @@ export interface BoardZoomControls {
 /**
  * Zooms and pans `canvas` inside `viewport` without affecting the rest of the page.
  * Offsets are fractions of the viewport size, so the view survives window resizes.
+ * `onViewMove` runs whenever the user zooms, pans or touch-scrolls from the board;
+ * `dragged` is false for wheel and button zooms, where a mouse may still be hovering a space.
  * Returns the toolbar holding the zoom buttons and a label refresher for i18n.
  */
-export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): BoardZoomControls {
+export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement, onViewMove: (dragged: boolean) => void): BoardZoomControls {
   let zoom = MIN_ZOOM;
   let offsetX = 0;
   let offsetY = 0;
@@ -81,13 +83,14 @@ export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): Boa
   }
 
   /** Zooms while keeping the board point under (fx, fy), given as viewport fractions, in place. */
-  function zoomAt(nextZoom: number, fx: number, fy: number): void {
+  function zoomAt(nextZoom: number, fx: number, fy: number, dragged = false): void {
     let next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
     if (next < MIN_ZOOM + 0.005) next = MIN_ZOOM;
     offsetX = fx - ((fx - offsetX) * next) / zoom;
     offsetY = fy - ((fy - offsetY) * next) / zoom;
     zoom = next;
     apply();
+    onViewMove(dragged);
   }
 
   function pinchState(): { x: number; y: number; distance: number } {
@@ -147,7 +150,8 @@ export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): Boa
       zoomAt(
         before.distance > 0 ? (zoom * after.distance) / before.distance : zoom,
         (after.x - bounds.left) / bounds.width,
-        (after.y - bounds.top) / bounds.height
+        (after.y - bounds.top) / bounds.height,
+        true
       );
       return;
     }
@@ -165,6 +169,7 @@ export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): Boa
     offsetX += (current.x - previous.x) / bounds.width;
     offsetY += (current.y - previous.y) / bounds.height;
     apply();
+    onViewMove(true);
   });
 
   function endPointer(e: PointerEvent): void {
@@ -176,7 +181,11 @@ export function attachBoardZoom(viewport: HTMLElement, canvas: HTMLElement): Boa
     }
   }
   viewport.addEventListener('pointerup', endPointer);
-  viewport.addEventListener('pointercancel', endPointer);
+  viewport.addEventListener('pointercancel', (e) => {
+    endPointer(e);
+    // The browser took over the touch to scroll the page.
+    if (e.pointerType === 'touch') onViewMove(true);
+  });
 
   // A drag or pinch must not select the space it ends on.
   viewport.addEventListener('click', (e) => {

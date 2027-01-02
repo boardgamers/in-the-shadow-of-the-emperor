@@ -205,7 +205,13 @@ export class BoardRenderer {
     canvas.append(img, svg);
 
     boardWrapper.append(canvas, this.tooltipEl, this.actionMenuEl, this.calloutEl);
-    this.zoomControls = attachBoardZoom(boardWrapper, canvas);
+    this.zoomControls = attachBoardZoom(boardWrapper, canvas, (dragged) => {
+      // Tooltips must not stay behind while their space moves away. Touch opens some on
+      // contact, before they are pinned, and sends no mouseleave, so drags close those too.
+      if (!this.pinnedRegionId && !dragged) return;
+      this.pinnedRegionId = null;
+      this.hideTooltip();
+    });
     this.container.append(boardWrapper, this.zoomControls.toolbar);
   }
 
